@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 电脑管家</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg0: #070b14;
+    --bg1: #0d1424;
+    --card: rgba(20, 30, 50, 0.82);
+    --card2: rgba(15, 23, 42, 0.72);
+    --line: rgba(148, 163, 184, 0.18);
+    --text: #e6edf7;
+    --muted: #8ea0b8;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1200px 700px at 12% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
+      radial-gradient(900px 600px at 110% 10%, rgba(167, 139, 250, 0.12), transparent 55%),
+      linear-gradient(160deg, var(--bg1), var(--bg0) 70%);
+    min-height: 100vh;
+    padding: 22px 14px 40px;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .logo {
+    width: 52px; height: 52px; border-radius: 16px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    background: linear-gradient(145deg, #1e3a5f, #0f172a);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    box-shadow: 0 10px 30px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .logo svg { width: 30px; height: 30px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: 0.5px; }
+  .sub { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; margin-left: auto; background: #64748b; box-shadow: 0 0 0 4px rgba(100,116,139,0.14); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 0 4px rgba(52,211,153,0.14); }
+  .dot.bad { background: var(--red); box-shadow: 0 0 0 4px rgba(248,113,113,0.14); }
+
+  .banner {
+    display: none; margin-bottom: 14px; padding: 11px 14px; border-radius: 12px;
+    background: rgba(251, 191, 36, 0.09); border: 1px solid rgba(251, 191, 36, 0.32);
+    color: #fde68a; font-size: 13px; line-height: 1.6;
+  }
+  .banner.show { display: block; }
+  .platform-note { margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; font-size: 12px; line-height: 1.6;
+                   color: #9db2ce; background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.18); }
+
+  .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .status-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 16px 18px; backdrop-filter: blur(10px);
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35);
+  }
+  .label { color: var(--muted); font-size: 12px; letter-spacing: 1px; margin-bottom: 9px; }
+  .badge { display: inline-flex; align-items: center; gap: 7px; font-size: 19px; font-weight: 650; }
+  .badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .9; }
+  .badge.ok { color: var(--green); }
+  .badge.warn { color: var(--amber); }
+  .badge.bad { color: var(--red); }
+  .badge.muted { color: #94a3b8; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 8px; word-break: break-all; line-height: 1.5; }
+  .model-picker { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .model-picker > label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+  .model-picker-row { display: flex; gap: 8px; align-items: center; }
+  .model-picker select {
+    flex: 1; min-width: 0; font-family: inherit; font-size: 12.5px; color: var(--text);
+    background: rgba(2, 6, 23, 0.55); border: 1px solid var(--line); border-radius: 9px;
+    padding: 8px 10px; outline: none;
+  }
+  .model-picker select:focus { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 0 3px rgba(56,189,248,0.1); }
+  .progress { height: 4px; border-radius: 99px; background: rgba(148,163,184,0.16); margin-top: 10px; overflow: hidden; display: none; }
+  .progress.show { display: block; }
+  .progress > i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #38bdf8, #a78bfa); transition: width .6s ease; }
+
+  .actions { margin-top: 14px; display: grid; gap: 10px; }
+  .action-main { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .action-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  button {
+    font-family: inherit; cursor: pointer; border: 0; border-radius: 13px;
+    transition: transform .08s ease, filter .15s ease, opacity .15s ease;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { cursor: not-allowed; opacity: .42; filter: saturate(.6); }
+  .btn { color: var(--text); background: var(--card2); border: 1px solid var(--line); padding: 12px 10px; font-size: 14px; }
+  .btn:hover:not(:disabled) { filter: brightness(1.16); }
+  .btn small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 400; margin-top: 3px; }
+  .btn.primary {
+    padding: 15px 12px; font-size: 17px; font-weight: 700;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    box-shadow: 0 12px 28px rgba(14, 165, 233, 0.28);
+    border: 1px solid rgba(125, 211, 252, 0.35);
+  }
+  .btn.primary small { color: rgba(226, 240, 255, 0.78); font-size: 11px; }
+  .btn.danger {
+    padding: 15px 12px; font-size: 17px; font-weight: 700;
+    background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+    box-shadow: 0 12px 28px rgba(185, 28, 28, 0.22);
+    border: 1px solid rgba(252, 165, 165, 0.28);
+  }
+  .btn.danger small { color: rgba(255, 226, 226, 0.75); font-size: 11px; }
+  .btn.ghost { font-size: 13.5px; padding: 11px 8px; }
+
+  .busy { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 11px 14px;
+          background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
+          border-radius: 12px; color: #bae6fd; font-size: 13px; }
+  .busy[hidden] { display: none; }
+  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(125,211,252,0.3); border-top-color: #7dd3fc; animation: spin .8s linear infinite; flex: 0 0 auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .message { margin-top: 12px; }
+  .last { font-size: 12.5px; color: var(--muted); padding: 10px 13px; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; line-height: 1.55; word-break: break-word; }
+  .last.ok { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.25); }
+  .last.fail { color: #fecaca; border-color: rgba(248, 113, 113, 0.25); }
+  details.history { margin-top: 8px; }
+  details.history summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 6px 2px; user-select: none; }
+  details.history ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 5px; }
+  details.history li { font-size: 11.5px; color: var(--muted); padding: 6px 10px; background: rgba(15,23,42,0.55); border-radius: 8px; border-left: 2px solid #334155; line-height: 1.5; word-break: break-word; }
+  details.history li.ok { border-left-color: var(--green); }
+  details.history li.fail { border-left-color: var(--red); }
+
+  details.settings { margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  details.settings > summary { cursor: pointer; padding: 14px 18px; font-size: 14px; font-weight: 600; color: #cfe3ff; user-select: none; list-style: none; }
+  details.settings > summary::-webkit-details-marker { display: none; }
+  details.settings > summary::before { content: "▸"; margin-right: 8px; color: var(--muted); display: inline-block; transition: transform .15s ease; }
+  details.settings[open] > summary::before { transform: rotate(90deg); }
+  .settings-body { padding: 4px 18px 18px; border-top: 1px solid var(--line); }
+  .section-title { font-size: 12px; color: var(--muted); letter-spacing: 1px; margin: 18px 0 8px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .field { display: grid; gap: 5px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: 11.5px; color: var(--muted); }
+  .field input, .field textarea {
+    width: 100%; font-family: inherit; font-size: 12.5px; color: var(--text);
+    background: rgba(2, 6, 23, 0.55); border: 1px solid var(--line); border-radius: 9px;
+    padding: 8px 10px; outline: none;
+  }
+  .field input:focus, .field textarea:focus { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 0 3px rgba(56,189,248,0.1); }
+  .field textarea { resize: vertical; min-height: 54px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; align-items: center; }
+  .btn.small { padding: 8px 14px; font-size: 12.5px; }
+  .btn.cyan { background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.4); color: #bae6fd; }
+  .btn.green { background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.35); color: #a7f3d0; }
+  .hint { font-size: 11.5px; color: var(--muted); line-height: 1.65; margin: 8px 0 0; }
+  .hint code, .steps code { background: rgba(148,163,184,0.14); padding: 1px 5px; border-radius: 5px; font-size: 11px; }
+  .steps { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
+  .steps li { margin-bottom: 2px; }
+  pre.out { margin: 10px 0 0; padding: 10px 12px; background: rgba(2, 6, 23, 0.65); border: 1px solid var(--line); border-radius: 10px; color: #cbd5e1; font-size: 11px; line-height: 1.55; overflow: auto; max-height: 220px; white-space: pre-wrap; word-break: break-word; display: none; }
+  pre.out.show { display: block; }
+  .keybox { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; line-height: 1.5; color: #cbd5e1; background: rgba(2,6,23,0.55); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; word-break: break-all; white-space: pre-wrap; user-select: all; }
+  a.dl { color: #7dd3fc; text-decoration: none; font-size: 12.5px; }
+  a.dl:hover { text-decoration: underline; }
+  .settings-msg { font-size: 12px; color: var(--muted); margin-left: 2px; }
+  .settings-msg.ok { color: #a7f3d0; }
+  .settings-msg.fail { color: #fecaca; }
+  footer { margin-top: 18px; text-align: center; color: #52637a; font-size: 11px; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
+    background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(148,163,184,0.3); color: #e2e8f0;
+    padding: 10px 16px; border-radius: 12px; font-size: 13px; opacity: 0; pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease; z-index: 99; max-width: 88vw;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.fail { border-color: rgba(248,113,113,0.45); color: #fecaca; }
+
+  @media (max-width: 640px) {
+    body { padding: 14px 10px 30px; }
+    .status-grid, .action-main { grid-template-columns: 1fr; }
+    .action-row { grid-template-columns: 1fr 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    h1 { font-size: 19px; }
+    .badge { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="1.9" stroke-linecap="round">
+        <path d="M12 3v9" />
+        <path d="M6.3 6.8a8 8 0 1 0 11.4 0" />
+      </svg>
+    </div>
+    <div>
+      <h1>AI 电脑管家</h1>
+      <p class="sub">飞牛 · 远程开机 / 关机 · 本地模型启停 · Windows 版</p>
+    </div>
+    <span id="conn" class="dot" title="连接状态"></span>
+  </header>
+
+  <div id="setupHint" class="banner">
+    还没有完成配置：请在下方「设置与 PC 端初始化」里下载 <code>setup-pc.ps1</code>，在 Windows 电脑上以管理员身份运行；把脚本最后显示的 <b>SSH 用户名</b> 填到下面「SSH 用户名」并保存，再点「读取电脑信息」自动补 MAC。
+  </div>
+
+  <section class="status-grid">
+    <div class="status-card">
+      <div class="label">电脑</div>
+      <div><span id="pcBadge" class="badge muted">检测中…</span></div>
+      <div id="pcMeta" class="meta">—</div>
+    </div>
+    <div class="status-card">
+      <div class="label">本地模型</div>
+      <div><span id="modelBadge" class="badge muted">检测中…</span></div>
+      <div id="modelMeta" class="meta">—</div>
+      <div id="modelProgressWrap" class="progress"><i id="modelProgress"></i></div>
+      <div class="model-picker">
+        <label for="modelSelect">下次启动的模型（从模型服务列表选择）</label>
+        <div class="model-picker-row">
+          <select id="modelSelect" onchange="selectModel(this.value)"></select>
+          <button class="btn small" type="button" onclick="refreshModels()">刷新列表</button>
+        </div>
+        <div id="modelsHint" class="meta"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="actions">
+    <div class="action-main">
+      <button id="btnStartAll" class="btn primary" data-action="start_all" onclick="doAction('start_all')">一键启动<small>开机 + 启动模型</small></button>
+      <button id="btnStopAll" class="btn danger" data-action="stop_all" onclick="doAction('stop_all')">一键关闭<small>停止模型 + 关机</small></button>
+    </div>
+    <div class="action-row">
+      <button class="btn ghost" data-action="wake" onclick="doAction('wake')">开机</button>
+      <button class="btn ghost" data-action="shutdown" onclick="doAction('shutdown')">关机</button>
+      <button class="btn ghost" data-action="start_model" onclick="doAction('start_model')">启动模型</button>
+      <button class="btn ghost" data-action="stop_model" onclick="doAction('stop_model')">关闭模型</button>
+    </div>
+  </section>
+
+  <div id="busyBar" class="busy" hidden>
+    <span class="spinner"></span><span id="busyText">处理中…</span>
+  </div>
+
+  <section class="message">
+    <div id="lastMsg" class="last">还没有操作记录</div>
+    <details class="history">
+      <summary>操作记录</summary>
+      <ul id="historyList"></ul>
+    </details>
+  </section>
+
+  <details class="settings" id="settings">
+    <summary>设置与 PC 端初始化</summary>
+    <div class="settings-body">
+      <div class="platform-note">本面板为 <b>Windows 版</b>：电脑端仅支持 Windows 10 / 11（WOL + OpenSSH）。Linux / 其他系统电脑端未测试，不在支持范围内。</div>
+      <div class="section-title">首次使用（Windows 电脑端）</div>
+      <ol class="steps">
+        <li>下载 <a class="dl" id="setupLink" href="#" target="_blank" rel="noopener">setup-pc.ps1</a>，在电脑上「以管理员身份运行 PowerShell」执行：<code>powershell -ExecutionPolicy Bypass -File .\setup-pc.ps1</code>（会开启 OpenSSH、写入本机公钥、关闭快速启动、设置网卡 WOL，并尝试生成本地模型服务启停脚本）。</li>
+        <li>如果 Windows「可选功能」里装 OpenSSH 没反应：下载 <a class="dl" id="msiLink" href="#" target="_blank" rel="noopener">OpenSSH 离线安装包 (MSI)</a>（备用 <a class="dl" id="zipLink" href="#" target="_blank" rel="noopener">ZIP</a>），和 <code>setup-pc.ps1</code> 放到同一个文件夹（或「下载」文件夹），再运行 setup 脚本，它会自动安装。</li>
+        <li>重启进 BIOS 开启网络唤醒（不同主板叫法不同）：<code>Wake on LAN</code> / <code>Power On By PCI-E</code> / <code>Resume by LAN</code> 设为 Enabled，并关闭 <code>ErP Ready</code> / 深度睡眠；确认板载网卡 Enabled，<code>F10</code> 保存。用有线网口，关机后网口灯应仍亮。</li>
+        <li>电脑开机后，把 setup 脚本最后显示的「SSH 用户」填到下方 <code>SSH 用户名</code> 并点「保存设置」；再点「读取电脑信息」自动补 MAC，确认后保存。</li>
+        <li>setup 脚本会尝试自动识别本机的模型服务目录并生成 <code>C:\pcwake</code> 下的启停脚本（当前版本已内置对 Basalt 目录的识别：<code>basalt_config.json</code> / <code>bin\basalt.exe</code>；若你的推理引擎不同，或识别错了目录，可直接修改这两个脚本，或在下面直接填写启动/停止命令）。</li>
+        <li>最后做一次验证：电脑关机 → 点「开机」；启动模型 → 点「启动模型」；关闭 → 点「关闭模型」「关机」。</li>
+      </ol>
+
+      <div class="section-title">连接设置</div>
+      <div class="form-grid">
+        <div class="field"><label>电脑 IP</label><input id="f_pc_ip" placeholder="192.168.XXX.XXX"></div>
+        <div class="field"><label>电脑 MAC（WOL 必需）</label><input id="f_pc_mac" placeholder="XX:XX:XX:XX:XX:XX"></div>
+        <div class="field"><label>广播地址</label><input id="f_pc_broadcast" placeholder="192.168.XXX.255"></div>
+        <div class="field"><label>SSH 端口</label><input id="f_pc_ssh_port" type="number" min="1" max="65535"></div>
+        <div class="field"><label>SSH 用户名</label><input id="f_ssh_user" placeholder="你的电脑账户名"></div>
+        <div class="field"><label>模型名（显示用）</label><input id="f_model_name" placeholder="Qwen4-35B-A3B（默认，可自定义）"></div>
+        <div class="field full"><label>模型健康检查地址</label><input id="f_health_url" placeholder="http://192.168.XXX.XXX:模型服务端口号/health"></div>
+        <div class="field full"><label>模型列表地址</label><input id="f_models_url" placeholder="http://192.168.XXX.XXX:模型服务端口号/v1/models"></div>
+        <div class="field full"><label>API Key 文件（可选，用于读取模型列表；留空自动探测）</label><input id="f_api_key_file" placeholder="你的模型服务目录\xxx.apikey"></div>
+      </div>
+
+      <div class="section-title">命令（通过 SSH 在电脑上执行）</div>
+      <div class="form-grid">
+        <div class="field full"><label>启动模型命令（必须分离/后台启动，不能阻塞）</label><textarea id="f_cmd_start" placeholder="你的SSH启动模型命令（不会设置可以让AI辅助设置）"></textarea></div>
+        <div class="field full"><label>停止模型命令</label><textarea id="f_cmd_stop" placeholder="你的SSH关闭模型命令（不会设置可以让AI辅助设置）"></textarea></div>
+        <div class="field full"><label>关机命令</label><input id="f_cmd_shutdown" placeholder="shutdown /s /t 0"></div>
+      </div>
+
+      <div class="section-title">超时（秒）</div>
+      <div class="form-grid">
+        <div class="field"><label>开机等待</label><input id="f_to_boot" type="number" min="10" max="600"></div>
+        <div class="field"><label>模型启动等待</label><input id="f_to_start" type="number" min="20" max="900"></div>
+        <div class="field"><label>模型停止等待</label><input id="f_to_stop" type="number" min="5" max="300"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn cyan small" onclick="saveConfig()">保存设置</button>
+        <button class="btn green small" onclick="probePc()">读取电脑信息</button>
+        <button class="btn small" onclick="loadConfig(true)">重新读取</button>
+        <span id="settingsMsg" class="settings-msg"></span>
+      </div>
+      <pre id="probeOut" class="out"></pre>
+
+      <div class="section-title">本机 SSH 公钥（自动生成，已嵌入 setup-pc.ps1）</div>
+      <div id="pubKeyBox" class="keybox">加载中…</div>
+      <div class="btn-row">
+        <button class="btn small" onclick="copyPubKey()">复制公钥</button>
+      </div>
+      <p class="hint">电脑端会把公钥写入 <code>administrators_authorized_keys</code>（管理员账户）和用户自己的 <code>.ssh\authorized_keys</code>。如你的 Windows 用户名不是管理员，请用普通用户运行 SSH，并确保 <code>setup-pc.ps1</code> 里的 <code>-SshUser</code> 正确。</p>
+    </div>
+  </details>
+
+  <footer>pcwake · 飞牛原生应用 · WOL + SSH · <span id="ver"></span></footer>
+</div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  function basePath() {
+    var p = location.pathname;
+    if (p.endsWith("/index.html")) p = p.slice(0, -11);
+    return p.replace(/\/+$/, "") + "/";
+  }
+  var BASE = basePath();
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null;
+  var polling = false;
+  var ACTION_LABEL = {
+    wake: "开机",
+    shutdown: "关机",
+    start_model: "启动模型",
+    stop_model: "关闭模型",
+    start_all: "一键启动",
+    stop_all: "一键关闭"
+  };
+
+  async function api(path, opts) {
+    opts = opts || {};
+    opts.cache = "no-store";
+    var res = await fetch(BASE + path, opts);
+    var text = await res.text();
+    var data;
+    try { data = JSON.parse(text); } catch (e) { data = { ok: false, error: text.slice(0, 300) }; }
+    if (!res.ok) {
+      var err = new Error(data.error || ("HTTP " + res.status));
+      err.data = data;
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function toast(msg, fail) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.className = "show" + (fail ? " fail" : "");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.className = ""; }, 3200);
+  }
+
+  function setBadge(el, text, cls) {
+    el.textContent = text;
+    el.className = "badge " + cls;
+  }
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function modelStatusText(m) {
+    var st = String(m.status || "").toLowerCase();
+    if (st === "loaded" || st.indexOf("loaded") === 0) return m.asleep ? "已休眠" : "已加载";
+    if (st.indexOf("loading") === 0) return "加载中";
+    if (st === "unloaded" || st.indexOf("unload") === 0) return "未加载";
+    if (st === "failed") return "失败";
+    if (st === "starting") return "检查中";
+    if (st === "parked" || st === "asleep") return "已休眠";
+    return st;
+  }
+
+  function renderModelPicker() {
+    var sel = $("modelSelect");
+    var models = state.models || [];
+    var selected = state.selected_model || "";
+    var sig = JSON.stringify([selected, models.map(function (m) { return [m.id, m.status, m.asleep]; })]);
+    if (sel.dataset.sig !== sig) {
+      var html = '<option value="">（自动：由模型服务决定）</option>';
+      var seen = {};
+      models.forEach(function (m) {
+        seen[m.id] = true;
+        var st = modelStatusText(m);
+        html += '<option value="' + esc(m.id) + '">' + esc(m.id + (st ? " · " + st : "")) + '</option>';
+      });
+      if (selected && !seen[selected]) {
+        html += '<option value="' + esc(selected) + '">' + esc(selected + " · 配置中（当前未列出）") + '</option>';
+      }
+      sel.innerHTML = html;
+      sel.dataset.sig = sig;
+    }
+    sel.value = selected;
+    var hint = "";
+    if (state.models_error) hint = state.models_error;
+    else if (models.length) hint = "共 " + models.length + " 个模型" + (state.models_cached ? "（上次缓存）" : "");
+    $("modelsHint").textContent = hint;
+  }
+
+  function render() {
+    if (!state) return;
+    var pc = state.pc || {};
+    var m = state.model || {};
+
+    if (pc.online) {
+      setBadge($("pcBadge"), "在线", "ok");
+    } else {
+      setBadge($("pcBadge"), "离线", "muted");
+    }
+    var pcMeta = (pc.ip || "—");
+    if (pc.mac) pcMeta += " · " + pc.mac;
+    else pcMeta += " · 未配置 MAC";
+    if (pc.online && !pc.ssh) pcMeta += " · SSH 未就绪（sshd 没在运行？）";
+    $("pcMeta").textContent = pcMeta;
+
+    var label = "未知", cls = "warn", pct = null;
+    switch (m.state) {
+      case "ready": label = "已就绪"; cls = "ok"; break;
+      case "loading":
+        pct = (m.percent === null || m.percent === undefined) ? null : m.percent;
+        label = "加载中" + (pct !== null ? " " + pct + "%" : "");
+        cls = "warn";
+        break;
+      case "stopped": label = "未运行"; cls = "muted"; break;
+      case "offline": label = "电脑离线"; cls = "muted"; break;
+      case "unconfigured": label = "未配置"; cls = "warn"; break;
+      default: label = "未知"; cls = "warn";
+    }
+    setBadge($("modelBadge"), label, cls);
+    var modelMeta = m.name || "—";
+    if (m.loaded_model && m.loaded_model !== m.name) modelMeta += " · 当前加载: " + m.loaded_model;
+    if (m.detail) modelMeta += " · " + m.detail;
+    $("modelMeta").textContent = modelMeta;
+    renderModelPicker();
+    if (m.state === "loading") {
+      $("modelProgressWrap").classList.add("show");
+      var w = pct === null ? 35 : Math.max(4, Math.min(100, pct));
+      $("modelProgress").style.width = w + "%";
+    } else {
+      $("modelProgressWrap").classList.remove("show");
+    }
+
+    var busy = !!state.busy;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-action]"), function (btn) {
+      btn.disabled = busy;
+    });
+    $("modelSelect").disabled = busy;
+    var busyBar = $("busyBar");
+    if (busy) {
+      busyBar.hidden = false;
+      var t = ACTION_LABEL[state.busy] || state.busy;
+      $("busyText").textContent = t + "… " + (state.progress || "");
+    } else {
+      busyBar.hidden = true;
+    }
+
+    var last = state.last;
+    var lastEl = $("lastMsg");
+    if (last) {
+      lastEl.textContent = last.time + " · " + (ACTION_LABEL[last.action] || last.action) + " · " + last.message;
+      lastEl.className = "last " + (last.ok ? "ok" : "fail");
+    } else {
+      lastEl.textContent = "还没有操作记录";
+      lastEl.className = "last";
+    }
+
+    var hist = state.history || [];
+    var ul = $("historyList");
+    ul.innerHTML = "";
+    for (var i = hist.length - 1; i >= 0; i--) {
+      var h = hist[i];
+      var li = document.createElement("li");
+      li.className = h.ok ? "ok" : "fail";
+      li.textContent = h.time + " · " + (ACTION_LABEL[h.action] || h.action) + " · " + h.message;
+      ul.appendChild(li);
+    }
+
+    $("setupHint").classList.toggle("show", !state.configured);
+    if (state.version) $("ver").textContent = "v" + state.version;
+  }
+
+  async function refresh() {
+    if (polling) return;
+    polling = true;
+    try {
+      state = await api("api/status");
+      $("conn").className = "dot ok";
+      $("conn").title = "已连接";
+      render();
+    } catch (e) {
+      $("conn").className = "dot bad";
+      $("conn").title = "连接失败：" + e.message;
+    } finally {
+      polling = false;
+    }
+  }
+
+  async function doAction(name) {
+    if (state && state.busy) return;
+    try {
+      await api("api/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: name })
+      });
+      await refresh();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  function field(id) { return $(id).value; }
+
+  async function loadConfig(showMsg) {
+    try {
+      var r = await api("api/config");
+      var c = r.config;
+      $("f_pc_ip").value = c.pc.ip || "";
+      $("f_pc_mac").value = c.pc.mac || "";
+      $("f_pc_broadcast").value = c.pc.broadcast || "";
+      $("f_pc_ssh_port").value = c.pc.ssh_port;
+      $("f_ssh_user").value = c.ssh.user || "";
+      $("f_model_name").value = c.model.name || "";
+      $("f_health_url").value = c.model.health_url || "";
+      $("f_models_url").value = c.model.models_url || "";
+      $("f_api_key_file").value = c.model.api_key_file || "";
+      $("f_cmd_start").value = c.commands.start || "";
+      $("f_cmd_stop").value = c.commands.stop || "";
+      $("f_cmd_shutdown").value = c.commands.shutdown || "";
+      $("f_to_boot").value = c.timeouts.boot;
+      $("f_to_start").value = c.timeouts.model_start;
+      $("f_to_stop").value = c.timeouts.model_stop;
+      if (showMsg) msg("已重新读取", true);
+    } catch (e) {
+      msg("读取配置失败：" + e.message, false);
+    }
+    try {
+      var pub = await fetch(BASE + "api/pubkey", { cache: "no-store" }).then(function (x) { return x.text(); });
+      $("pubKeyBox").textContent = (pub || "").trim() || "（尚未生成）";
+    } catch (e) {
+      $("pubKeyBox").textContent = "读取失败";
+    }
+    $("setupLink").href = BASE + "api/setup.ps1";
+    $("msiLink").href = BASE + "api/openssh-msi";
+    $("zipLink").href = BASE + "api/openssh-zip";
+  }
+
+  function msg(text, ok) {
+    var el = $("settingsMsg");
+    el.textContent = text;
+    el.className = "settings-msg " + (ok ? "ok" : "fail");
+    clearTimeout(msg._t);
+    msg._t = setTimeout(function () { el.textContent = ""; }, 5000);
+  }
+
+  async function saveConfig() {
+    var body = {
+      pc: {
+        ip: field("f_pc_ip").trim(),
+        mac: field("f_pc_mac").trim(),
+        broadcast: field("f_pc_broadcast").trim(),
+        ssh_port: Number(field("f_pc_ssh_port"))
+      },
+      ssh: { user: field("f_ssh_user").trim() },
+      model: {
+        name: field("f_model_name").trim(),
+        health_url: field("f_health_url").trim(),
+        models_url: field("f_models_url").trim(),
+        api_key_file: field("f_api_key_file").trim()
+      },
+      commands: {
+        start: field("f_cmd_start").trim(),
+        stop: field("f_cmd_stop").trim(),
+        shutdown: field("f_cmd_shutdown").trim()
+      },
+      timeouts: {
+        boot: Number(field("f_to_boot")),
+        model_start: Number(field("f_to_start")),
+        model_stop: Number(field("f_to_stop"))
+      }
+    };
+    try {
+      await api("api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      msg("已保存", true);
+      await refresh();
+    } catch (e) {
+      msg(e.message, false);
+      toast(e.message, true);
+    }
+  }
+
+  async function probePc() {
+    var out = $("probeOut");
+    out.classList.add("show");
+    out.textContent = "正在通过 SSH 读取电脑信息…";
+    try {
+      var r = await api("api/probe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      });
+      if (!r.ok) {
+        out.textContent = "失败：" + (r.error || "未知错误");
+        msg("读取失败", false);
+        return;
+      }
+      out.textContent = JSON.stringify(r.info, null, 2);
+      msg(r.auto_filled ? "已读取，并自动补全了 MAC / SSH 用户名，请检查后保存" : "已读取电脑信息", true);
+      await loadConfig();
+      await refresh();
+    } catch (e) {
+      out.textContent = "失败：" + e.message;
+      msg("读取失败：" + e.message, false);
+    }
+  }
+
+  async function copyPubKey() {
+    var text = $("pubKeyBox").textContent || "";
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("公钥已复制");
+    } catch (e) {
+      var r = document.createRange();
+      r.selectNodeContents($("pubKeyBox"));
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      toast("已选中，请按 Ctrl+C 复制");
+    }
+  }
+
+  async function selectModel(v) {
+    try {
+      await api("api/model/select", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: v })
+      });
+      toast(v ? ("下次启动模型：" + v) : "下次启动：由模型服务决定");
+      await refresh();
+    } catch (e) {
+      toast(e.message, true);
+      await refresh();
+    }
+  }
+
+  async function refreshModels() {
+    try {
+      await api("api/models");
+      await refresh();
+      toast("模型列表已刷新");
+    } catch (e) {
+      toast("刷新失败：" + e.message, true);
+    }
+  }
+
+  window.selectModel = selectModel;
+  window.refreshModels = refreshModels;
+  window.doAction = doAction;
+  window.saveConfig = saveConfig;
+  window.probePc = probePc;
+  window.loadConfig = loadConfig;
+  window.copyPubKey = copyPubKey;
+
+  loadConfig();
+  refresh();
+  setInterval(refresh, 2500);
+})();
+</script>
+</body>
+</html>

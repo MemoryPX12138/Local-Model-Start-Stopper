@@ -1,0 +1,11 @@
+#!/bin/bash
+# cmd/install_init —— 安装前检查
+set -u
+LOG="${TRIM_PKGVAR:-/tmp}/install.log"
+mkdir -p "$(dirname "${LOG}")" 2>/dev/null
+{
+    echo "==== $(date '+%F %T') install_init ===="
+    echo "app=${TRIM_APPNAME:-} ver=${TRIM_APPVER:-} dest=${TRIM_APPDEST:-} var=${TRIM_PKGVAR:-} user=${TRIM_USERNAME:-} group=${TRIM_GROUPNAME:-}"
+    echo "arch=${TRIM_SYS_ARCH:-} sysver=${TRIM_SYS_VERSION:-}"
+} >> "${LOG}" 2>&1
+exit 0

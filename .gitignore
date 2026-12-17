@@ -1,0 +1,19 @@
+# 构建产物
+build/
+dist/
+*.fpk
+
+# 本机配置 / 密钥 / 备份（绝不要提交）
+backup/
+*.key
+*.pem
+config.json
+keys/
+known_hosts
+*.apikey
+setup-pc.ps1
+
+# 运行数据
+__pycache__/
+*.pyc
+.DS_Store

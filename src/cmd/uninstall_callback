@@ -1,0 +1,6 @@
+#!/bin/bash
+# cmd/uninstall_callback —— 清理 socket / pid（数据目录由应用中心按用户选择保留）
+set -u
+rm -f "${TRIM_APPDEST:-/nonexistent}/app.sock" 2>/dev/null
+rm -f "${TRIM_PKGVAR:-/tmp}/app.pid" 2>/dev/null
+exit 0
