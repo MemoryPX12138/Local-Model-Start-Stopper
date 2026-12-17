@@ -1,0 +1,6 @@
+[common]
+display_name="Local Model Start-Stopper"
+desc="<p>Control panel for a Windows PC and a local model server on fnOS: wake or shut down a Windows PC on your LAN with one click, and start or stop a local model server. WOL + SSH, live status, real-time model list and model selection.</p>"
+changelog="1.0.0: first stable release. One-click power on/off and model start/stop for Windows PCs; WOL + SSH; unattended S4U scheduled-task model startup; live model list and next-start model selection; live PC/SSH/model status; in-panel configuration, setup script and offline OpenSSH packages; Windows-only (other engines and platforms planned for the next major version)."
+maintainer="pcwake"
+distributor="pcwake"

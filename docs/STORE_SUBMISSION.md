@@ -9,7 +9,7 @@
 |---|---|
 | appname | `pcwake`（唯一，不变） |
 | version | `1.0.0` |
-| display_name | AI 电脑管家 |
+| display_name | 本地模型启停器 / Local Model Start-Stopper（i18n：`i18n/zh-CN`、`i18n/en-US`） |
 | 支持平台 | `all`（纯 Python 标准库服务，无架构相关二进制） |
 | os_min_version | `1.1.3100`（统一网关 /app/<appname> 要求） |
 | 权限 | `config/privilege`：生命周期脚本 root，常驻服务用 `runuser` 降权到包用户 `pcwake` |
@@ -52,7 +52,7 @@ fnpack cert status    # 确认证书已导入
 
 ## 4. 文档/页面素材（商店详情页用）
 
-- 应用简介（中文）：`AI 电脑管家`，飞牛上的 Windows 电脑与本地模型控制面板…
+- 应用简介（中文）：`本地模型启停器`（英文名 `Local Model Start-Stopper`），飞牛上的 Windows 电脑与本地模型控制面板…
 - 截图（需 2～4 张，建议 1440×900 或 2560×1600）：
   1. 主面板（电脑在线、模型已就绪、一键启动/关闭按钮）
   2. 「下次启动的模型」下拉框 + 模型列表

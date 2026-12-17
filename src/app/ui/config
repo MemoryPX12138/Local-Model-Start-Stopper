@@ -1,7 +1,7 @@
 {
     ".url": {
         "pcwake.main": {
-            "title": "AI 电脑管家",
+            "title": "本地模型启停器",
             "icon": "images/icon_{0}.png",
             "type": "iframe",
             "protocol": "",

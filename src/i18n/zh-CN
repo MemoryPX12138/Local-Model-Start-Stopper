@@ -1,0 +1,6 @@
+[common]
+display_name="本地模型启停器"
+desc="<p>飞牛上的 Windows 电脑与本地模型控制面板：一键唤醒/关闭局域网 Windows 电脑，启动/停止本地模型服务。WOL 唤醒 + SSH 控制，模型列表实时抓取与选择，状态实时显示。</p>"
+changelog="1.0.0：首个正式版。Windows 电脑一键开关机 + 本地模型启停；WOL + SSH；S4U 计划任务无人值守启动；模型列表实时抓取与“下次启动的模型”选择；电脑在线/SSH/模型状态实时显示；面板支持配置、初始化脚本下载与 OpenSSH 离线包；标注为 Windows 版（其他引擎/系统的适配计划在下一大版本）。"
+maintainer="pcwake"
+distributor="pcwake"

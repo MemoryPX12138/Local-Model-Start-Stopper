@@ -1,4 +1,4 @@
-# AI 电脑管家（pcwake）· 飞牛原生应用 · Windows 版
+# 本地模型启停器（Local Model Start-Stopper / pcwake）· 飞牛原生应用 · Windows 版
 
 > v1.0.0 —— 飞牛上的 Windows 电脑与本地模型控制面板：一键开机/关机，一键启动/关闭本地模型服务。
 
@@ -22,11 +22,13 @@
 
 其他推理引擎（llama.cpp server、vLLM、Strata、Ollama 等）的 health 字段、模型切换接口、API Key 鉴权方式各不相同，v1.0.0 **未做逐一适配**，属于下一大版本的计划。当前可做的通用化只是：启动/停止/关机命令、健康检查地址、模型列表地址都可以在面板里自定义；如果你的服务遵循 OpenAI 风格接口并能返回 `loaded` 字段，多半能用，但不保证。详见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
+> 应用显示名：中文 **本地模型启停器** / 英文 **Local Model Start-Stopper**（应用中心按系统语言显示；包内 `i18n/zh-CN` 与 `i18n/en-US`）。
+
 ## 安装与使用
 
 ### 1. 安装本应用
 
-在飞牛应用中心手动安装 `pcwake.fpk`（或使用 `appcenter-cli install-local`），装好后桌面出现 **AI 电脑管家** 图标。
+在飞牛应用中心手动安装 `pcwake.fpk`（或使用 `appcenter-cli install-local`），装好后桌面出现 **本地模型启停器** 图标。
 
 - 应用页面：`/app/pcwake`（统一网关，需要登录飞牛）
 - 应用文件：`/vol1/@appcenter/pcwake/`
