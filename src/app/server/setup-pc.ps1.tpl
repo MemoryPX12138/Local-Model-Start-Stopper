@@ -355,6 +355,9 @@ $root     = '__ROOT__'
 $actionExe = '__ACTION_EXE__'
 $actionArg = '__ACTION_ARG__'
 $workDir   = '__WORKDIR__'
+# 当前登录身份（形如 电脑名\用户名）。SSH 会话里 $env:USERDOMAIN 可能是 WORKGROUP，
+# 用它拼账号会报 0x80070534（账户名与安全标识符之间没有映射），所以用 WindowsIdentity。
+$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $proc = Get-Process -Name basalt -ErrorAction SilentlyContinue
 $sup  = $null
 if ($root) {
@@ -365,8 +368,14 @@ if ($root) {
 if ($proc -or $sup) { Write-Host 'Basalt already running'; exit 0 }
 $action = New-ScheduledTaskAction -Execute $actionExe -Argument $actionArg -WorkingDirectory $workDir
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddYears(5)
-$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Limited
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+$principal = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited
+try {
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force -ErrorAction Stop | Out-Null
+} catch {
+    # 重新注册失败时，若任务已存在就直接复用
+    if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) { throw }
+    Write-Host ('reuse existing task: ' + $taskName)
+}
 Start-ScheduledTask -TaskName $taskName
 Write-Host ('scheduled task started: ' + $taskName)
 '@
@@ -416,7 +425,8 @@ $cfg = 'C:\path\to\basalt_config.json'
 $taskName = 'pcwake-basalt-start'
 $action = New-ScheduledTaskAction -Execute $exe -Argument ('serve --config "' + $cfg + '"') -WorkingDirectory (Split-Path -Parent $cfg)
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddYears(5)
-$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Limited
+$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+$principal = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
 Start-ScheduledTask -TaskName $taskName
 '@

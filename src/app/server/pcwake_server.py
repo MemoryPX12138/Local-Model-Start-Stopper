@@ -599,6 +599,23 @@ def send_wol(mac, broadcast):
         sock.close()
 
 
+def _decode_remote(data):
+    """解码 Windows 远程命令输出。
+
+    PowerShell 的错误/中文输出走的是 Windows 控制台代码页（中文系统为 GBK/CP936），
+    不是 UTF-8；直接按 UTF-8 解码会把报错变成乱码。这里先按 UTF-8 严格解码，
+    失败再按 GB18030（GBK 的超集），两种都不行才用替换字符兜底。
+    """
+    if not data:
+        return ""
+    for enc in ("utf-8", "gb18030"):
+        try:
+            return data.decode(enc).strip()
+        except UnicodeDecodeError:
+            continue
+    return data.decode("utf-8", "replace").strip()
+
+
 def ssh_run(cfg, remote_cmd, timeout=20):
     """返回 (returncode, stdout, stderr)。124 表示超时。"""
     if not os.path.exists(KEY_PATH):
@@ -626,10 +643,9 @@ def ssh_run(cfg, remote_cmd, timeout=20):
     env["HOME"] = DATA_DIR
     try:
         p = subprocess.run(
-            args, capture_output=True, text=True, timeout=timeout,
-            env=env, encoding="utf-8", errors="replace",
+            args, capture_output=True, timeout=timeout, env=env,
         )
-        return p.returncode, (p.stdout or "").strip(), (p.stderr or "").strip()
+        return p.returncode, _decode_remote(p.stdout or b""), _decode_remote(p.stderr or b"")
     except subprocess.TimeoutExpired:
         return 124, "", "SSH 命令超时（%ds）" % timeout
     except Exception as exc:

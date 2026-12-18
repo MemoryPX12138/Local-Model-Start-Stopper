@@ -14,6 +14,10 @@
 - **无人值守**：模型启动用计划任务 S4U（不管用户是否登录都要运行、不保存密码）
 - **在线判断**：除 SSH/模型端口外，还探测 SMB(445)/RDP(3389)/RPC(135)/NetBIOS(139)，只有 SSH 不通时不会误报「离线」
 
+### 修复
+- 重启电脑后点「启动模型」失败（`Register-ScheduledTask` 报 `0x80070534`）：SSH 会话里 `USERDOMAIN` 可能是 `WORKGROUP`，生成/初始化脚本改为用当前登录身份（`WindowsIdentity.Name`）注册计划任务；任务已存在时直接复用
+- 远程 PowerShell 的中文报错在面板里显示为乱码：SSH 输出改为先按 UTF-8、失败再按 GB18030 解码
+
 ### 说明与边界
 - 仅支持 **Windows 10 / 11** 电脑端；Linux 端未测试，不在支持范围
 - 已验证的推理服务为 **Basalt**（OpenAI 风格接口）；其他引擎（llama.cpp、vLLM、Strata、Ollama 等）的 health / 模型切换 / API Key 适配计划在下一大版本
