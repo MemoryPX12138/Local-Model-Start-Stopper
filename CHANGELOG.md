@@ -17,6 +17,7 @@
 ### 修复
 - 重启电脑后点「启动模型」失败（`Register-ScheduledTask` 报 `0x80070534`）：SSH 会话里 `USERDOMAIN` 可能是 `WORKGROUP`，生成/初始化脚本改为用当前登录身份（`WindowsIdentity.Name`）注册计划任务；任务已存在时直接复用
 - 远程 PowerShell 的中文报错在面板里显示为乱码：SSH 输出改为先按 UTF-8、失败再按 GB18030 解码
+- 桌面入口标题改为 i18n：中文「本地模型启停器」/ 英文「Local Model Start-Stopper」（`ui/config` 用 `${entry.title}`，`i18n/*` 增加 `[entry] title`）
 
 ### 说明与边界
 - 仅支持 **Windows 10 / 11** 电脑端；Linux 端未测试，不在支持范围

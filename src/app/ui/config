@@ -1,7 +1,7 @@
 {
     ".url": {
         "pcwake.main": {
-            "title": "本地模型启停器",
+            "title": "${entry.title}",
             "icon": "images/icon_{0}.png",
             "type": "iframe",
             "protocol": "",

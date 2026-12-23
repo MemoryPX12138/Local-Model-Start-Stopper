@@ -22,7 +22,7 @@
 
 其他推理引擎（llama.cpp server、vLLM、Strata、Ollama 等）的 health 字段、模型切换接口、API Key 鉴权方式各不相同，v1.0.0 **未做逐一适配**，属于下一大版本的计划。当前可做的通用化只是：启动/停止/关机命令、健康检查地址、模型列表地址都可以在面板里自定义；如果你的服务遵循 OpenAI 风格接口并能返回 `loaded` 字段，多半能用，但不保证。详见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
-> 应用显示名：中文 **本地模型启停器** / 英文 **Local Model Start-Stopper**（应用中心按系统语言显示；包内 `i18n/zh-CN` 与 `i18n/en-US`）。
+> 应用显示名：中文 **本地模型启停器** / 英文 **Local Model Start-Stopper**（应用中心与桌面入口按系统语言显示；包内 `i18n/zh-CN` 与 `i18n/en-US`，桌面入口用 `${entry.title}`）。
 
 ## 安装与使用
 
