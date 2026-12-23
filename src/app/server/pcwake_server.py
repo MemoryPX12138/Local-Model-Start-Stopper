@@ -1314,7 +1314,8 @@ def main():
 
     server = ThreadingUnixServer(SOCKET_PATH, Handler)
     try:
-        os.chmod(SOCKET_PATH, 0o666)
+        # 只允许 root 网关连接（trim_http_cgi 以 root 运行）；避免本机其他用户直连伪造 X-Trim-Userid
+        os.chmod(SOCKET_PATH, 0o600)
     except OSError:
         pass
 

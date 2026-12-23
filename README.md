@@ -152,7 +152,7 @@ Get-Service sshd        # 应为 Running，StartType 为 Automatic
 
 ## 安全说明
 
-- 面板走飞牛统一网关 `/app/pcwake`，只有登录飞牛后才能访问；POST 操作要求网关注入的 `X-Trim-Userid`。面板服务只监听 Unix Socket，不监听 TCP。
+- 面板走飞牛统一网关 `/app/pcwake`，只有登录飞牛后才能访问；POST 操作要求网关注入的 `X-Trim-Userid`。面板服务只监听 Unix Socket，不监听 TCP；`app.sock` 权限 0600，仅 root 网关（`trim_http_cgi` 以 root 运行）可连接，本机其他用户无法直连伪造身份。
 - SSH 使用专用 ed25519 密钥（`/vol1/@appdata/pcwake/keys/pc_ed25519`）；公钥通过 `setup-pc.ps1` 写入电脑。
 - 启动模型使用计划任务 S4U（不保存 Windows 密码；S4U 任务无网络登录凭据，仅本地身份）。
 - WOL 本身无认证，只在局域网使用；不要把面板暴露到公网。
