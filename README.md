@@ -70,7 +70,7 @@ v1.0.0 已完整验证的推理服务是 **Basalt**（提供 `/health` 的 `load
 
 ### 安装包说明
 
-- **最新 Release**：请前往仓库右侧 [Releases](https://github.com/MemoryPX12138/Local-Model-Start-Stopper/releases) 页面下载 `pcwake-<版本>.fpk`。
+- **正式签名安装包**：直接前往 [Releases 页面下载最新 pcwake-1.0.0.fpk](https://github.com/MemoryPX12138/Local-Model-Start-Stopper/releases/latest/download/pcwake-1.0.0.fpk)（已用飞牛开发者证书正式签名，安装无未签名警告）。
 - **关于签名**：
   - 如果 Release 页面同时提供**已签名版**（带 `developer.crt` / `META-INF` 签名）和**未签名本地调试版**，优先下载**已签名版**，飞牛手动安装时不会有未签名风险提示。
   - 未签名调试包仅用于本地测试；飞牛手动安装时按提示确认继续安装即可。

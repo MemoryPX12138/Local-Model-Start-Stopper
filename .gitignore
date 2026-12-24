@@ -9,6 +9,8 @@ dist/
 backup/
 *.key
 *.pem
+*.crt
+*.csr
 config.json
 keys/
 known_hosts
