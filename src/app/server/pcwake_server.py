@@ -1731,6 +1731,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         route = self._strip_prefix(self.path)
 
+        if route in ("/icon.png", "/logo.png"):
+            icon_path = os.path.join(SERVER_DIR, "icon.png")
+            if os.path.isfile(icon_path):
+                with open(icon_path, "rb") as f:
+                    self._send(200, f.read(), "image/png", {"Cache-Control": "public, max-age=3600"})
+            else:
+                self._send(404, b"icon missing", "text/plain")
+            return
+
         if route in ("/", "/index.html"):
             try:
                 with open(INDEX_HTML_PATH, "r", encoding="utf-8") as f:

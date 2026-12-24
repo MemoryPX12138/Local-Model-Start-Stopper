@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>本地模型启停器</title>
+<link rel="icon" type="image/png" id="favIcon">
 <style>
   :root, [data-theme="dark"] {
     color-scheme: dark;
@@ -107,6 +108,8 @@
     box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
   }
   .logo svg { width: 23px; height: 23px; }
+  .logo img.logo-img { width: 100%; height: 100%; object-fit: contain; border-radius: inherit; display: block; }
+  .logo.plain { background: transparent; box-shadow: none; border: none; overflow: hidden; }
   .brand-name { font-size: 15.5px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
   .brand-sub { font-size: 11px; color: var(--muted); margin-top: 3px; letter-spacing: .4px; }
   .nav { display: grid; gap: 5px; }
@@ -365,10 +368,8 @@
   <!-- 左侧窄导航 -->
   <aside class="sidebar">
     <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round">
-          <path d="M12 3v9" /><path d="M6.3 6.8a8 8 0 1 0 11.4 0" />
-        </svg>
+      <div class="logo plain" aria-hidden="true">
+        <img class="logo-img" data-logo alt="">
       </div>
       <div style="min-width:0">
         <div class="brand-name">本地模型启停器</div>
@@ -400,7 +401,7 @@
   <div class="main-col">
     <header class="topbar">
       <div class="mobile-brand">
-        <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v9" /><path d="M6.3 6.8a8 8 0 1 0 11.4 0" /></svg></div>
+        <div class="logo plain"><img class="logo-img" data-logo alt=""></div>
         本地模型启停器
       </div>
       <div class="desktop-top-title" id="desktopPageCrumb">控制台</div>
@@ -656,6 +657,8 @@
   }
   var BASE = basePath();
   var $ = function (id) { return document.getElementById(id); };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-logo]"), function (im) { im.src = BASE + "icon.png?v=2"; });
+  document.getElementById("favIcon").href = BASE + "icon.png";
   var state = null;
   var lastConfig = null;
   var polling = false;
