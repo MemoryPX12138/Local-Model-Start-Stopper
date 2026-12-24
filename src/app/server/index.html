@@ -134,6 +134,16 @@
     display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
   }
   .topbar-left, .topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .desktop-top-title { font-size: 14px; font-weight: 600; color: var(--text-2); }
+  @media (max-width: 860px) { .desktop-top-title { display: none; } }
+  .fw-bar-inline {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 14px; padding: 10px 14px; border-radius: 12px;
+    background: var(--card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--line);
+  }
+  .fw-bar-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .fw-bar-tip { font-size: 11.5px; color: var(--muted); margin-left: auto; }
   .mobile-brand { display: none; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; white-space: nowrap; }
   .mobile-brand .logo { width: 30px; height: 30px; border-radius: 8px; }
   .mobile-brand .logo svg { width: 18px; height: 18px; }
@@ -387,18 +397,11 @@
   <!-- 右侧主体 -->
   <div class="main-col">
     <header class="topbar">
-      <div class="topbar-left">
-        <div class="seg fw-seg" id="fwSegDesktop" role="tablist" aria-label="推理框架">
-          <button type="button" data-fw="basalt" class="active" onclick="selectFramework('basalt')">Basalt</button>
-          <button type="button" data-fw="llamacpp" onclick="selectFramework('llamacpp')">llama.cpp</button>
-          <button type="button" data-fw="strata" onclick="selectFramework('strata')">Strata</button>
-          <button type="button" data-fw="custom" onclick="selectFramework('custom')">自定义</button>
-        </div>
-      </div>
       <div class="mobile-brand">
         <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v9" /><path d="M6.3 6.8a8 8 0 1 0 11.4 0" /></svg></div>
         本地模型启停器
       </div>
+      <div class="desktop-top-title" id="desktopPageCrumb">控制台</div>
       <div class="topbar-right">
         <div class="seg theme-seg" id="themeSeg" role="group" aria-label="主题模式">
           <button type="button" data-mode="auto" onclick="setThemeMode('auto')">自动</button>
@@ -408,20 +411,12 @@
       </div>
     </header>
 
-    <!-- 手机端分段导航与框架选择（仅 ≤860px 显示） -->
+    <!-- 手机端分段导航（仅 ≤860px 显示） -->
     <div class="mobile-tabs">
       <button type="button" class="active" data-nav="console" onclick="switchPage('console')">控制台</button>
       <button type="button" data-nav="framework" onclick="switchPage('framework')">推理框架</button>
       <button type="button" data-nav="settings" onclick="switchPage('settings')">通用设置</button>
       <button type="button" data-nav="logs" onclick="switchPage('logs')">日志</button>
-    </div>
-    <div class="mobile-fw-bar" id="mobileFwBar">
-      <div class="seg" id="fwSegMobile">
-        <button type="button" data-fw="basalt" class="active" onclick="selectFramework('basalt')">Basalt</button>
-        <button type="button" data-fw="llamacpp" onclick="selectFramework('llamacpp')">llama.cpp</button>
-        <button type="button" data-fw="strata" onclick="selectFramework('strata')">Strata</button>
-        <button type="button" data-fw="custom" onclick="selectFramework('custom')">自定义</button>
-      </div>
     </div>
 
     <main class="content">
@@ -484,8 +479,20 @@
         <div class="page-head">
           <div>
             <h2 class="page-title">推理框架设置</h2>
-            <p class="page-desc">各推理框架拥有独立档案。可通过顶栏框架切换器切换正在查看/编辑的框架；电脑连接参数请到「通用设置」中修改。</p>
+            <p class="page-desc">在下方切换要使用的推理框架并配置其独立档案；各框架的地址、命令和所选模型互不影响。</p>
           </div>
+        </div>
+
+        <!-- 推理框架切换条（仅在此页显示） -->
+        <div class="fw-bar-inline">
+          <span class="fw-bar-label">推理框架</span>
+          <div class="seg fw-seg" id="fwSegPage" role="tablist" aria-label="推理框架">
+            <button type="button" data-fw="basalt" class="active" onclick="selectFramework('basalt')">Basalt</button>
+            <button type="button" data-fw="llamacpp" onclick="selectFramework('llamacpp')">llama.cpp</button>
+            <button type="button" data-fw="strata" onclick="selectFramework('strata')">Strata</button>
+            <button type="button" data-fw="custom" onclick="selectFramework('custom')">自定义</button>
+          </div>
+          <span class="fw-bar-tip" id="activeFwTip">当前激活框架：Basalt（控制台与控制按钮将使用该框架）</span>
         </div>
 
         <!-- 当前框架档案 -->
@@ -564,7 +571,7 @@
           <div class="card-title"><span>白天 / 黑夜自动切换时间</span><span id="sunInfo" style="font-size:11.5px;font-weight:400;color:var(--muted)"></span></div>
           <div class="time-row">
             <label class="time-item">白天开始 <input type="time" id="dayStartInput" value="07:00"></label>
-            <label class="time-item">黑夜开始 <input type="time" id="nightStartInput" value="19:00"></label>
+            <label class="time-item">黑夜开始 <input type="time" id="nightStartInput" value="18:30"></label>
           </div>
           <div class="field-hint" style="margin-top:8px">当顶栏主题选择「自动」时，每天到达「白天开始」切换为浅沙色白天，到达「黑夜开始」切换为深色黑夜（按设备本地时间计算，无需定位）。</div>
           <div class="btn-row">
@@ -667,7 +674,7 @@
   // ═══════════════════ 主题：自动/白天/黑夜（固定时间点切换） ═══════════════════
 
   var THEME_KEY = "pcwake_theme_mode";
-  var SCHED_KEY = "pcwake_theme_schedule"; // { dayStart: "07:00", nightStart: "19:00" }
+  var SCHED_KEY = "pcwake_theme_schedule_v2"; // { dayStart: "07:00", nightStart: "18:30" }
 
   function parseHM(str, defMin) {
     var m = String(str || "").trim().match(/^(\d{1,2}):(\d{2})$/);
@@ -678,7 +685,7 @@
   }
 
   function getSchedule() {
-    var def = { dayStart: "07:00", nightStart: "19:00" };
+    var def = { dayStart: "07:00", nightStart: "18:30" };
     try {
       var o = JSON.parse(localStorage.getItem(SCHED_KEY) || "{}");
       if (o && /^\d{1,2}:\d{2}$/.test(o.dayStart || "") && /^\d{1,2}:\d{2}$/.test(o.nightStart || "")) {
@@ -703,7 +710,7 @@
     var now = new Date();
     var nowMin = now.getHours() * 60 + now.getMinutes();
     var dStart = parseHM(sch.dayStart, 7 * 60);
-    var nStart = parseHM(sch.nightStart, 19 * 60);
+    var nStart = parseHM(sch.nightStart, 18 * 60 + 30);
     // 正常情况下 dayStart < nightStart：白天区间为 [dayStart, nightStart)
     // 若用户设成 dayStart >= nightStart，则按取反区间处理（包容自定义）
     var isDaytime;
@@ -761,19 +768,17 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (b) {
       b.classList.toggle("active", b.getAttribute("data-nav") === p);
     });
-    // 手机端框架切换条只在控制台显示，推理框架页有自己的设置视图，保持简洁
-    var fwBar = $("mobileFwBar");
-    if (fwBar) fwBar.style.display = (p === "console" || p === "framework") ? "" : "none";
+    var crumbs = { console: "控制台", framework: "推理框架", settings: "通用设置", logs: "操作日志" };
+    if ($("desktopPageCrumb")) $("desktopPageCrumb").textContent = crumbs[p] || "控制台";
     if (p === "settings" || p === "framework") loadConfig(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function renderFwTabs(fw) {
-    ["fwSegDesktop", "fwSegMobile"].forEach(function (id) {
-      Array.prototype.forEach.call(document.querySelectorAll("#" + id + " button"), function (b) {
-        b.classList.toggle("active", b.getAttribute("data-fw") === fw);
-      });
+    Array.prototype.forEach.call(document.querySelectorAll("#fwSegPage button"), function (b) {
+      b.classList.toggle("active", b.getAttribute("data-fw") === fw);
     });
+    if ($("activeFwTip")) $("activeFwTip").textContent = "当前激活框架：" + (FW_NAMES[fw] || fw) + "（控制台与控制按钮将使用该框架）";
   }
 
   async function selectFramework(fw) {
