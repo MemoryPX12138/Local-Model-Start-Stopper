@@ -277,6 +277,11 @@
   details.sub-fold[open] summary::before { content: "▾ "; }
   .fold-body { padding: 0 16px 16px; }
 
+  .mobile-fw-bar { display: none; }
+  .time-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+  .time-item { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
+  .time-item input[type="time"] { background: var(--input-bg); border: 1px solid var(--line-strong); color: var(--text); border-radius: 8px; padding: 6px 10px; font-family: inherit; font-size: 13px; }
+
   /* ── 日志页 ── */
   .log-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 7px; }
   .log-item { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 12px; background: var(--input-bg); border-radius: 10px; border: 1px solid var(--line); min-width: 0; }
@@ -311,7 +316,7 @@
     .seg.theme-seg button { padding: 5px 9px; font-size: 12px; }
 
     .mobile-tabs {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
       margin: 10px 12px 0; padding: 4px; border-radius: 12px;
       background: var(--sidebar-bg); border: 1px solid var(--line);
       backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
@@ -322,7 +327,8 @@
     }
     .mobile-tabs button.active { background: var(--card-strong); color: var(--brand); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
 
-    .mobile-fw-bar { padding: 10px 12px 0; }
+    .mobile-fw-bar { display: block; padding: 10px 12px 0; }
+    .mobile-fw-bar.only-framework { display: none; }
     .mobile-fw-bar .seg { display: flex; width: 100%; }
     .mobile-fw-bar .seg button { flex: 1 1 0; text-align: center; padding: 7px 4px; font-size: 12px; }
 
@@ -362,9 +368,13 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
         控制台
       </button>
+      <button class="nav-btn" data-nav="framework" onclick="switchPage('framework')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01" stroke-linecap="round" stroke-width="2.4"/></svg>
+        推理框架
+      </button>
       <button class="nav-btn" data-nav="settings" onclick="switchPage('settings')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        框架与设置
+        通用设置
       </button>
       <button class="nav-btn" data-nav="logs" onclick="switchPage('logs')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10" stroke-linecap="round"/></svg>
@@ -398,13 +408,14 @@
       </div>
     </header>
 
-    <!-- 手机端分段导航与框架选择 -->
+    <!-- 手机端分段导航与框架选择（仅 ≤860px 显示） -->
     <div class="mobile-tabs">
       <button type="button" class="active" data-nav="console" onclick="switchPage('console')">控制台</button>
-      <button type="button" data-nav="settings" onclick="switchPage('settings')">设置</button>
+      <button type="button" data-nav="framework" onclick="switchPage('framework')">推理框架</button>
+      <button type="button" data-nav="settings" onclick="switchPage('settings')">通用设置</button>
       <button type="button" data-nav="logs" onclick="switchPage('logs')">日志</button>
     </div>
-    <div class="mobile-fw-bar">
+    <div class="mobile-fw-bar" id="mobileFwBar">
       <div class="seg" id="fwSegMobile">
         <button type="button" data-fw="basalt" class="active" onclick="selectFramework('basalt')">Basalt</button>
         <button type="button" data-fw="llamacpp" onclick="selectFramework('llamacpp')">llama.cpp</button>
@@ -417,7 +428,7 @@
       <!-- ════════ 页 1：控制台 ════════ -->
       <section class="page active" id="page-console">
         <div id="setupHint" class="platform-note" style="display:none">
-          还没有完成配置：请到「框架与设置」下载 <code>setup-pc.ps1</code> 在电脑上以管理员身份运行，并填写 SSH 用户名、IP、MAC 以及模型服务参数后保存。
+          还没有完成配置：请先到「通用设置」填写电脑 IP、MAC 和 SSH 用户名，再到「推理框架」配置对应框架的模型服务参数。
         </div>
 
         <div class="status-grid">
@@ -468,40 +479,12 @@
         <div id="lastMsg" class="last">还没有操作记录</div>
       </section>
 
-      <!-- ════════ 页 2：框架与设置 ════════ -->
-      <section class="page" id="page-settings">
+      <!-- ════════ 页 2：推理框架（各框架独立档案） ════════ -->
+      <section class="page" id="page-framework">
         <div class="page-head">
           <div>
-            <h2 class="page-title">框架与设置</h2>
-            <p class="page-desc">各推理框架拥有独立档案，切换框架不会互相覆盖对方的地址、命令和所选模型。本面板为 Windows 版（仅飞牛管理员可见/可操作）。</p>
-          </div>
-        </div>
-
-        <!-- 外观主题与位置 -->
-        <div class="card glass">
-          <div class="card-title"><span>外观与日出日落</span><span id="sunInfo" style="font-size:11.5px;font-weight:400;color:var(--muted)"></span></div>
-          <div class="form-grid">
-            <div class="field full">
-              <label>定位城市 / 经纬度（用于计算当地日出日落，决定「自动」白天黑夜切换）</label>
-              <input id="themeLocationInput" placeholder="例如：上海 / 北京 / 深圳，或直接填 121.47,31.23；留空则用 GPS 定位或默认北京" onchange="applyLocationFromInput(this.value)">
-              <div class="field-hint">优先使用你填写的位置；不填时若允许浏览器定位则按定位计算，拿不到定位时默认按北京（116.41°E, 39.90°N）计算。</div>
-            </div>
-          </div>
-          <div class="btn-row">
-            <button class="btn small" type="button" onclick="requestGpsLocation()">使用浏览器 GPS 定位</button>
-            <span id="locStatus" class="settings-msg"></span>
-          </div>
-        </div>
-
-        <!-- 电脑连接 -->
-        <div class="card glass">
-          <div class="card-title"><span>电脑连接（所有推理框架共用）</span></div>
-          <div class="form-grid">
-            <div class="field"><label>电脑 IP</label><input id="f_pc_ip" placeholder="192.168.31.56"></div>
-            <div class="field"><label>电脑 MAC（WOL 必需）</label><input id="f_pc_mac" placeholder="XX:XX:XX:XX:XX:XX"></div>
-            <div class="field"><label>广播地址</label><input id="f_pc_broadcast" placeholder="192.168.31.255"></div>
-            <div class="field"><label>SSH 端口</label><input id="f_pc_ssh_port" type="number" min="1" max="65535"></div>
-            <div class="field"><label>SSH 用户名</label><input id="f_ssh_user" placeholder="你的 Windows 账户名"></div>
+            <h2 class="page-title">推理框架设置</h2>
+            <p class="page-desc">各推理框架拥有独立档案。可通过顶栏框架切换器切换正在查看/编辑的框架；电脑连接参数请到「通用设置」中修改。</p>
           </div>
         </div>
 
@@ -555,13 +538,56 @@
 
           <div class="divider"></div>
           <div class="form-grid">
-            <div class="field"><label>开机等待超时（秒）</label><input id="f_to_boot" type="number" min="10" max="600"></div>
             <div class="field"><label>模型启动等待超时（秒）</label><input id="f_to_start" type="number" min="20" max="900"></div>
             <div class="field"><label>模型停止等待超时（秒）</label><input id="f_to_stop" type="number" min="5" max="300"></div>
           </div>
 
           <div class="btn-row">
-            <button class="btn primary" onclick="saveConfig()">保存设置</button>
+            <button class="btn primary" onclick="saveFrameworkProfile()">保存当前框架设置</button>
+            <button class="btn small" onclick="loadConfig(true)">重新读取</button>
+            <span id="fwSettingsMsg" class="settings-msg"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ════════ 页 3：通用设置（电脑连接、日夜时段、初始化） ════════ -->
+      <section class="page" id="page-settings">
+        <div class="page-head">
+          <div>
+            <h2 class="page-title">通用设置</h2>
+            <p class="page-desc">电脑连接、日夜切换时间与 PC 端初始化等所有框架共用的通用配置，不会影响各推理框架的独立设置。</p>
+          </div>
+        </div>
+
+        <!-- 日夜切换时间 -->
+        <div class="card glass">
+          <div class="card-title"><span>白天 / 黑夜自动切换时间</span><span id="sunInfo" style="font-size:11.5px;font-weight:400;color:var(--muted)"></span></div>
+          <div class="time-row">
+            <label class="time-item">白天开始 <input type="time" id="dayStartInput" value="07:00"></label>
+            <label class="time-item">黑夜开始 <input type="time" id="nightStartInput" value="19:00"></label>
+          </div>
+          <div class="field-hint" style="margin-top:8px">当顶栏主题选择「自动」时，每天到达「白天开始」切换为浅沙色白天，到达「黑夜开始」切换为深色黑夜（按设备本地时间计算，无需定位）。</div>
+          <div class="btn-row">
+            <button class="btn small primary" type="button" onclick="saveThemeSchedule()">保存切换时间</button>
+            <span id="scheduleMsg" class="settings-msg"></span>
+          </div>
+        </div>
+
+        <!-- 电脑连接 -->
+        <div class="card glass">
+          <div class="card-title"><span>电脑连接（所有推理框架共用）</span></div>
+          <div class="form-grid">
+            <div class="field"><label>电脑 IP</label><input id="f_pc_ip" placeholder="192.168.31.56"></div>
+            <div class="field"><label>电脑 MAC（WOL 必需）</label><input id="f_pc_mac" placeholder="XX:XX:XX:XX:XX:XX"></div>
+            <div class="field"><label>广播地址</label><input id="f_pc_broadcast" placeholder="192.168.31.255"></div>
+            <div class="field"><label>SSH 端口</label><input id="f_pc_ssh_port" type="number" min="1" max="65535"></div>
+            <div class="field"><label>SSH 用户名</label><input id="f_ssh_user" placeholder="你的 Windows 账户名"></div>
+          </div>
+          <div class="form-grid" style="margin-top:12px">
+            <div class="field"><label>远程开机等待超时（秒，所有框架共用）</label><input id="f_to_boot" type="number" min="10" max="600"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn primary" onclick="saveGeneralSettings()">保存通用设置</button>
             <button class="btn" onclick="probePc()">读取电脑信息</button>
             <button class="btn small" onclick="loadConfig(true)">重新读取</button>
             <span id="settingsMsg" class="settings-msg"></span>
@@ -638,139 +664,28 @@
     stop_all: "一键关闭"
   };
 
-  // ═══════════════════ 主题：自动/白天/黑夜 + 日出日落算法 ═══════════════════
+  // ═══════════════════ 主题：自动/白天/黑夜（固定时间点切换） ═══════════════════
 
   var THEME_KEY = "pcwake_theme_mode";
-  var LOC_KEY = "pcwake_theme_location";
-  var DEFAULT_LOC = { lat: 39.9042, lon: 116.4074, label: "北京（默认）" };
+  var SCHED_KEY = "pcwake_theme_schedule"; // { dayStart: "07:00", nightStart: "19:00" }
 
-  // 常见城市经纬度（用于按城市名计算日出日落，本地查询不上传）
-  var CITY_TABLE = [
-    { keys: ["北京", "beijing"], lat: 39.9042, lon: 116.4074, label: "北京" },
-    { keys: ["上海", "shanghai"], lat: 31.2304, lon: 121.4737, label: "上海" },
-    { keys: ["天津", "tianjin"], lat: 39.3434, lon: 117.3616, label: "天津" },
-    { keys: ["重庆", "chongqing"], lat: 29.5630, lon: 106.5516, label: "重庆" },
-    { keys: ["广州", "guangzhou"], lat: 23.1291, lon: 113.2644, label: "广州" },
-    { keys: ["深圳", "shenzhen"], lat: 22.5431, lon: 114.0579, label: "深圳" },
-    { keys: ["杭州", "hangzhou"], lat: 30.2741, lon: 120.1551, label: "杭州" },
-    { keys: ["南京", "nanjing"], lat: 32.0603, lon: 118.7969, label: "南京" },
-    { keys: ["苏州", "suzhou"], lat: 31.2989, lon: 120.5853, label: "苏州" },
-    { keys: ["武汉", "wuhan"], lat: 30.5928, lon: 114.3055, label: "武汉" },
-    { keys: ["成都", "chengdu"], lat: 30.5728, lon: 104.0668, label: "成都" },
-    { keys: ["西安", "xi'an", "xian"], lat: 34.3416, lon: 108.9398, label: "西安" },
-    { keys: ["长沙", "changsha"], lat: 28.2282, lon: 112.9388, label: "长沙" },
-    { keys: ["郑州", "zhengzhou"], lat: 34.7466, lon: 113.6254, label: "郑州" },
-    { keys: ["济南", "jinan"], lat: 36.6512, lon: 117.1201, label: "济南" },
-    { keys: ["青岛", "qingdao"], lat: 36.0671, lon: 120.3826, label: "青岛" },
-    { keys: ["沈阳", "shenyang"], lat: 41.8057, lon: 123.4315, label: "沈阳" },
-    { keys: ["大连", "dalian"], lat: 38.9140, lon: 121.6147, label: "大连" },
-    { keys: ["哈尔滨", "harbin"], lat: 45.8038, lon: 126.5349, label: "哈尔滨" },
-    { keys: ["长春", "changchun"], lat: 43.8171, lon: 125.3235, label: "长春" },
-    { keys: ["合肥", "hefei"], lat: 31.8206, lon: 117.2272, label: "合肥" },
-    { keys: ["福州", "fuzhou"], lat: 26.0745, lon: 119.2965, label: "福州" },
-    { keys: ["厦门", "xiamen"], lat: 24.4798, lon: 118.0894, label: "厦门" },
-    { keys: ["南昌", "nanchang"], lat: 28.6829, lon: 115.8579, label: "南昌" },
-    { keys: ["昆明", "kunming"], lat: 24.8801, lon: 102.8329, label: "昆明" },
-    { keys: ["南宁", "nanning"], lat: 22.8170, lon: 108.3665, label: "南宁" },
-    { keys: ["贵阳", "guiyang"], lat: 26.6470, lon: 106.6302, label: "贵阳" },
-    { keys: ["海口", "haikou"], lat: 20.0440, lon: 110.1999, label: "海口" },
-    { keys: ["太原", "taiyuan"], lat: 37.8706, lon: 112.5489, label: "太原" },
-    { keys: ["石家庄", "shijiazhuang"], lat: 38.0428, lon: 114.5149, label: "石家庄" },
-    { keys: ["兰州", "lanzhou"], lat: 36.0611, lon: 103.8343, label: "兰州" },
-    { keys: ["乌鲁木齐", "urumqi"], lat: 43.8256, lon: 87.6168, label: "乌鲁木齐" },
-    { keys: ["拉萨", "lhasa"], lat: 29.6525, lon: 91.1721, label: "拉萨" },
-    { keys: ["香港", "hongkong"], lat: 22.3193, lon: 114.1694, label: "香港" },
-    { keys: ["澳门", "macau"], lat: 22.1987, lon: 113.5439, label: "澳门" },
-    { keys: ["台北", "taipei"], lat: 25.0330, lon: 121.5654, label: "台北" },
-    { keys: ["东京", "tokyo"], lat: 35.6762, lon: 139.6503, label: "东京" },
-    { keys: ["新加坡", "singapore"], lat: 1.3521, lon: 103.8198, label: "新加坡" },
-    { keys: ["纽约", "new york"], lat: 40.7128, lon: -74.0060, label: "纽约" },
-    { keys: ["洛杉矶", "los angeles"], lat: 34.0522, lon: -118.2437, label: "洛杉矶" },
-    { keys: ["伦敦", "london"], lat: 51.5074, lon: -0.1278, label: "伦敦" }
-  ];
-
-  function parseLocationText(text) {
-    var s = (text || "").trim();
-    if (!s) return null;
-    // 优先识别 "经度,纬度" 或 "lon,lat"（带 E/W/N/S 也可）
-    var m = s.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,，\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
-    if (m) {
-      var a = parseFloat(m[1]), b = parseFloat(m[2]);
-      var lon = a, lat = b;
-      if (Math.abs(a) <= 90 && Math.abs(b) > 90) { lat = a; lon = b; }
-      if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-        return { lat: lat, lon: lon, label: (s.length < 24 ? s : lat.toFixed(2) + "," + lon.toFixed(2)) };
-      }
-    }
-    var low = s.toLowerCase();
-    for (var i = 0; i < CITY_TABLE.length; i++) {
-      var c = CITY_TABLE[i];
-      for (var j = 0; j < c.keys.length; j++) {
-        if (low.indexOf(c.keys[j]) !== -1) {
-          return { lat: c.lat, lon: c.lon, label: c.label };
-        }
-      }
-    }
-    return null;
+  function parseHM(str, defMin) {
+    var m = String(str || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return defMin;
+    var h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
+    if (h < 0 || h > 23 || mi < 0 || mi > 59) return defMin;
+    return h * 60 + mi;
   }
 
-  function getSavedLocation() {
+  function getSchedule() {
+    var def = { dayStart: "07:00", nightStart: "19:00" };
     try {
-      var raw = localStorage.getItem(LOC_KEY);
-      if (!raw) return null;
-      var o = JSON.parse(raw);
-      if (o && typeof o.lat === "number" && typeof o.lon === "number") return o;
+      var o = JSON.parse(localStorage.getItem(SCHED_KEY) || "{}");
+      if (o && /^\d{1,2}:\d{2}$/.test(o.dayStart || "") && /^\d{1,2}:\d{2}$/.test(o.nightStart || "")) {
+        return { dayStart: o.dayStart, nightStart: o.nightStart };
+      }
     } catch (e) {}
-    return null;
-  }
-
-  function saveLocation(loc) {
-    try { localStorage.setItem(LOC_KEY, JSON.stringify(loc)); } catch (e) {}
-  }
-
-  function effectiveLocation() {
-    var inputVal = ($("themeLocationInput") && $("themeLocationInput").value || "").trim();
-    if (inputVal) {
-      var byInput = parseLocationText(inputVal);
-      if (byInput) return { loc: byInput, fromInput: true };
-    }
-    var saved = getSavedLocation();
-    if (saved) return { loc: saved, fromInput: false };
-    return { loc: DEFAULT_LOC, fromInput: false, isDefault: true };
-  }
-
-  // NOAA 近似日出日落计算（返回本地分钟数 [riseMin, setMin]，按设备本地时区）
-  function calcSunTimes(dateObj, lat, lon) {
-    function calcDay(y, m, d) {
-      var rad = Math.PI / 180;
-      var dayOfYear = Math.floor((Date.UTC(y, m, d) - Date.UTC(y, 0, 0)) / 86400000);
-      var gamma = (2 * Math.PI / 365) * (dayOfYear - 1 + 0.5);
-      var eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
-        - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
-      var decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
-        - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
-        - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
-      var zenith = 90.833 * rad;
-      var latR = lat * rad;
-      var cosHa = (Math.cos(zenith) / (Math.cos(latR) * Math.cos(decl))) - (Math.tan(latR) * Math.tan(decl));
-      if (cosHa > 1 || cosHa < -1) return null; // 极昼极夜
-      var ha = Math.acos(cosHa) / rad; // 度
-      // 正午本地时间（分钟）：720 - 4*lon - eqTime + 时区偏移分钟
-      var localOffsetMin = -dateObj.getTimezoneOffset();
-      var noonLocal = 720 - 4 * lon - eqTime + localOffsetMin;
-      return { rise: noonLocal - 4 * ha, set: noonLocal + 4 * ha };
-    }
-    var y = dateObj.getFullYear(), m = dateObj.getMonth(), d = dateObj.getDate();
-    var res = calcDay(y, m, d);
-    if (!res) return { rise: 7 * 60, set: 19 * 60, polar: true };
-    return { rise: res.rise, set: res.set, polar: false };
-  }
-
-  function fmtMinutes(min) {
-    var v = Math.round(min) % 1440;
-    if (v < 0) v += 1440;
-    var hh = Math.floor(v / 60), mm = v % 60;
-    return (hh < 10 ? "0" + hh : hh) + ":" + (mm < 10 ? "0" + mm : mm);
+    return def;
   }
 
   function getThemeModePref() {
@@ -781,32 +696,36 @@
     return "auto";
   }
 
-  var currentEffectiveTheme = "dark";
-
   function applyTheme() {
     var mode = getThemeModePref();
     var eff = mode;
-    var infoText = "";
+    var sch = getSchedule();
     var now = new Date();
-    var locRes = effectiveLocation();
-    var loc = locRes.loc;
-    var st = calcSunTimes(now, loc.lat, loc.lon);
     var nowMin = now.getHours() * 60 + now.getMinutes();
-    var isDaytime = nowMin >= st.rise && nowMin < st.set;
+    var dStart = parseHM(sch.dayStart, 7 * 60);
+    var nStart = parseHM(sch.nightStart, 19 * 60);
+    // 正常情况下 dayStart < nightStart：白天区间为 [dayStart, nightStart)
+    // 若用户设成 dayStart >= nightStart，则按取反区间处理（包容自定义）
+    var isDaytime;
+    if (dStart < nStart) isDaytime = (nowMin >= dStart && nowMin < nStart);
+    else isDaytime = !(nowMin >= nStart && nowMin < dStart);
+
     if (mode === "auto") eff = isDaytime ? "light" : "dark";
-    currentEffectiveTheme = eff;
     document.documentElement.setAttribute("data-theme", eff);
 
-    // 更新切换按钮选中态
     Array.prototype.forEach.call(document.querySelectorAll("#themeSeg button"), function (b) {
       b.classList.toggle("active", b.getAttribute("data-mode") === mode);
     });
-    if (mode === "auto") {
-      infoText = (loc.label || "当前位置") + " · 日出 " + fmtMinutes(st.rise) + " · 日落 " + fmtMinutes(st.set) + (isDaytime ? "（白天时段）" : "（夜间时段）");
-    } else {
-      infoText = (mode === "light" ? "已固定白天模式" : "已固定黑夜模式") + " · " + (loc.label || "") + " 日出 " + fmtMinutes(st.rise) + " / 日落 " + fmtMinutes(st.set);
+    if ($("sunInfo")) {
+      if (mode === "auto") {
+        $("sunInfo").textContent = "当前为白天时段（" + sch.dayStart + "–" + sch.nightStart + "）· 模式：白天" || "";
+        $("sunInfo").textContent = "白天 " + sch.dayStart + " → 黑夜 " + sch.nightStart + (isDaytime ? " · 当前：白天时段" : " · 当前：夜间时段");
+      } else {
+        $("sunInfo").textContent = mode === "light" ? "已固定为白天模式" : "已固定为黑夜模式";
+      }
     }
-    if ($("sunInfo")) $("sunInfo").textContent = infoText;
+    if ($("dayStartInput") && document.activeElement !== $("dayStartInput")) $("dayStartInput").value = sch.dayStart;
+    if ($("nightStartInput") && document.activeElement !== $("nightStartInput")) $("nightStartInput").value = sch.nightStart;
   }
 
   function setThemeMode(mode) {
@@ -814,52 +733,38 @@
     applyTheme();
   }
 
-  function applyLocationFromInput(val) {
-    var s = (val || "").trim();
-    if (s && !parseLocationText(s)) {
-      toast("未识别该城市，可换大城市名或直接输入「经度,纬度」（如 121.47,31.23）", true);
+  function saveThemeSchedule() {
+    var ds = ($("dayStartInput").value || "").trim();
+    var ns = ($("nightStartInput").value || "").trim();
+    if (!/^\d{2}:\d{2}$/.test(ds) || !/^\d{2}:\d{2}$/.test(ns) || ds === ns) {
+      $("scheduleMsg").textContent = "请填写有效的白天/黑夜开始时间，且两者不能相同";
+      $("scheduleMsg").className = "settings-msg fail";
       return;
     }
+    try { localStorage.setItem(SCHED_KEY, JSON.stringify({ dayStart: ds, nightStart: ns })); } catch (e) {}
+    $("scheduleMsg").textContent = "已保存（白天 " + ds + "，黑夜 " + ns + "）";
+    $("scheduleMsg").className = "settings-msg ok";
     applyTheme();
   }
 
-  function requestGpsLocation() {
-    var st = $("locStatus");
-    if (!navigator.geolocation) {
-      st.textContent = "当前环境不支持浏览器 GPS 定位，请输入城市名或经纬度。";
-      st.className = "settings-msg fail";
-      return;
-    }
-    st.textContent = "正在请求定位权限…";
-    st.className = "settings-msg";
-    navigator.geolocation.getCurrentPosition(function (pos) {
-      var lat = pos.coords.latitude, lon = pos.coords.longitude;
-      saveLocation({ lat: lat, lon: lon, label: "GPS 定位 (" + lat.toFixed(2) + ", " + lon.toFixed(2) + ")" });
-      if ($("themeLocationInput")) $("themeLocationInput").value = "";
-      st.textContent = "定位成功，已按定位坐标计算日出日落。";
-      st.className = "settings-msg ok";
-      applyTheme();
-    }, function (err) {
-      st.textContent = "定位失败或被拒绝，请输入城市名或经纬度（留空则默认按北京计算）。";
-      st.className = "settings-msg fail";
-    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 3600000 });
-  }
-
-  // 初始化时恢复位置输入框（仅当用户手动输入过城市时才填入？这里只显示非默认非GPS标签？直接留空表示自动规则）
-  setInterval(applyTheme, 60000);
+  setInterval(applyTheme, 20000);
   applyTheme();
 
   // ═══════════════════ 页面与框架切换 ═══════════════════
 
   function switchPage(p) {
     activePage = p;
-    ["console", "settings", "logs"].forEach(function (name) {
-      $("page-" + name).classList.toggle("active", name === p);
+    ["console", "framework", "settings", "logs"].forEach(function (name) {
+      var el = $("page-" + name);
+      if (el) el.classList.toggle("active", name === p);
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (b) {
       b.classList.toggle("active", b.getAttribute("data-nav") === p);
     });
-    if (p === "settings") loadConfig(false);
+    // 手机端框架切换条只在控制台显示，推理框架页有自己的设置视图，保持简洁
+    var fwBar = $("mobileFwBar");
+    if (fwBar) fwBar.style.display = (p === "console" || p === "framework") ? "" : "none";
+    if (p === "settings" || p === "framework") loadConfig(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -1014,7 +919,7 @@
       default: label = "未运行 / 未知"; cls = "muted";
     }
     setBadge($("modelBadge"), label, cls);
-    var modelMeta = (m.loaded_model && m.state === "ready") ? ("当前加载：" + m.loaded_model) : (m.state === "unconfigured" ? "请到「框架与设置」填写模型服务地址" : (m.state === "loading" ? "正在加载模型…" : "当前无已加载模型"));
+    var modelMeta = (m.loaded_model && m.state === "ready") ? ("当前加载：" + m.loaded_model) : (m.state === "unconfigured" ? "请到「推理框架」页填写模型服务地址" : (m.state === "loading" ? "正在加载模型…" : "当前无已加载模型"));
     if (m.detail && m.detail.indexOf("models:") === 0) modelMeta = m.detail;
     $("modelMeta").textContent = modelMeta;
     renderModelPicker();
@@ -1255,9 +1160,9 @@
       } else {
         $("startCmdHint").innerHTML = "支持 <code>{{model}}</code> 占位符（若未写占位符但命令带 <code>-m/--model</code> 参数，会自动替换）；未含参数且使用重启模式时，会直接用启动命令拉起服务。";
       }
-      if (showMsg) msg("已重新读取（当前档案：" + (FW_NAMES[fw] || fw) + "）", true);
+      if (showMsg) setMsg(activePage === "settings" ? "settingsMsg" : "fwSettingsMsg", "已重新读取" + (activePage === "framework" ? ("（当前档案：" + (FW_NAMES[fw] || fw) + "）") : ""), true);
     } catch (e) {
-      msg("读取配置失败：" + e.message, false);
+      setMsg("fwSettingsMsg", "读取配置失败：" + e.message, false);
     }
     try {
       var pub = await fetch(BASE + "api/pubkey", { cache: "no-store" }).then(function (x) { return x.text(); });
@@ -1270,15 +1175,16 @@
     $("zipLink").href = BASE + "api/openssh-zip";
   }
 
-  function msg(text, ok) {
-    var el = $("settingsMsg");
+  function setMsg(elId, text, ok) {
+    var el = $(elId);
     el.textContent = text;
     el.className = "settings-msg " + (ok ? "ok" : "fail");
-    clearTimeout(msg._t);
-    msg._t = setTimeout(function () { el.textContent = ""; }, 5000);
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.textContent = ""; }, 5000);
   }
 
-  async function saveConfig() {
+  // 只保存「推理框架」页当前查看的框架档案（绝不触碰 pc/ssh/其他框架档案）
+  async function saveFrameworkProfile() {
     var fw = editingFw || "basalt";
     var p = (lastConfig && lastConfig.profiles && lastConfig.profiles[fw]) ? JSON.parse(JSON.stringify(lastConfig.profiles[fw])) : {};
     p.health_url = field("f_health_url").trim();
@@ -1291,24 +1197,14 @@
     p.cmd_stop = field("f_cmd_stop").trim();
     p.candidates = field("f_candidates").split(/[\r\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
     p.timeouts = {
-      boot: Number(field("f_to_boot")),
+      boot: (lastConfig && lastConfig.profiles && lastConfig.profiles[fw] && lastConfig.profiles[fw].timeouts && lastConfig.profiles[fw].timeouts.boot) || Number(field("f_to_boot")) || 120,
       model_start: Number(field("f_to_start")),
       model_stop: Number(field("f_to_stop"))
     };
-    // 保留该档案原有 selected
     if (lastConfig && lastConfig.profiles && lastConfig.profiles[fw]) {
       p.selected = lastConfig.profiles[fw].selected || "";
     }
-    var body = {
-      pc: {
-        ip: field("f_pc_ip").trim(),
-        mac: field("f_pc_mac").trim(),
-        broadcast: field("f_pc_broadcast").trim(),
-        ssh_port: Number(field("f_pc_ssh_port"))
-      },
-      ssh: { user: field("f_ssh_user").trim() },
-      profiles: {}
-    };
+    var body = { profiles: {} };
     body.profiles[fw] = p;
     try {
       var r = await api("api/config", {
@@ -1317,10 +1213,49 @@
         body: JSON.stringify(body)
       });
       lastConfig = r.config;
-      msg("已保存「" + (FW_NAMES[fw] || fw) + "」档案与电脑连接设置", true);
+      setMsg("fwSettingsMsg", "已保存「" + (FW_NAMES[fw] || fw) + "」的独立设置（其他框架未受影响）", true);
       await refresh();
     } catch (e) {
-      msg(e.message, false);
+      setMsg("fwSettingsMsg", e.message, false);
+      toast(e.message, true);
+    }
+  }
+
+  // 只保存「通用设置」页字段（绝不改动 profiles 档案内容）
+  async function saveGeneralSettings() {
+    var body = {
+      pc: {
+        ip: field("f_pc_ip").trim(),
+        mac: field("f_pc_mac").trim(),
+        broadcast: field("f_pc_broadcast").trim(),
+        ssh_port: Number(field("f_pc_ssh_port"))
+      },
+      ssh: { user: field("f_ssh_user").trim() }
+    };
+    try {
+      var r = await api("api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      // 开机等待超时属于各框架 timeouts.boot，作为共用开机策略同步到各档案
+      var bootSec = Number(field("f_to_boot"));
+      if (lastConfig && lastConfig.profiles && bootSec >= 10 && bootSec <= 600) {
+        var bp = { profiles: {} };
+        Object.keys(lastConfig.profiles).forEach(function (k) {
+          bp.profiles[k] = { timeouts: { boot: bootSec } };
+        });
+        r = await api("api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bp)
+        });
+      }
+      lastConfig = r.config;
+      setMsg("settingsMsg", "已保存通用设置", true);
+      await refresh();
+    } catch (e) {
+      setMsg("settingsMsg", e.message, false);
       toast(e.message, true);
     }
   }
@@ -1337,16 +1272,16 @@
       });
       if (!r.ok) {
         out.textContent = "失败：" + (r.error || "未知错误");
-        msg("读取失败", false);
+        setMsg("settingsMsg", "读取失败", false);
         return;
       }
       out.textContent = JSON.stringify(r.info, null, 2);
-      msg(r.auto_filled ? "已读取并自动补全信息，请检查后保存" : "已读取电脑信息", true);
+      setMsg("settingsMsg", r.auto_filled ? "已读取并自动补全信息，请检查后保存" : "已读取电脑信息", true);
       await loadConfig(false);
       await refresh();
     } catch (e) {
       out.textContent = "失败：" + e.message;
-      msg("读取失败：" + e.message, false);
+      setMsg("settingsMsg", "读取失败：" + e.message, false);
     }
   }
 
@@ -1368,13 +1303,13 @@
   window.switchPage = switchPage;
   window.selectFramework = selectFramework;
   window.setThemeMode = setThemeMode;
-  window.applyLocationFromInput = applyLocationFromInput;
-  window.requestGpsLocation = requestGpsLocation;
+  window.saveThemeSchedule = saveThemeSchedule;
   window.selectModel = selectModel;
   window.doSwitchNow = doSwitchNow;
   window.refreshModels = refreshModels;
   window.doAction = doAction;
-  window.saveConfig = saveConfig;
+  window.saveFrameworkProfile = saveFrameworkProfile;
+  window.saveGeneralSettings = saveGeneralSettings;
   window.probePc = probePc;
   window.loadConfig = loadConfig;
   window.copyPubKey = copyPubKey;
