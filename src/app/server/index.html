@@ -1,342 +1,612 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>本地模型启停器</title>
 <style>
-  :root {
+  :root, [data-theme="dark"] {
     color-scheme: dark;
-    --bg0: #070b14;
-    --bg1: #0d1424;
-    --card: rgba(20, 30, 50, 0.82);
-    --card2: rgba(15, 23, 42, 0.72);
-    --line: rgba(148, 163, 184, 0.18);
-    --text: #e6edf7;
-    --muted: #8ea0b8;
-    --cyan: #38bdf8;
+    --bg: #13161c;
+    --glow-1: radial-gradient(900px 520px at 8% -12%, rgba(59, 130, 246, 0.12), transparent 65%);
+    --glow-2: radial-gradient(700px 480px at 100% 0%, rgba(99, 102, 241, 0.08), transparent 60%);
+    --sidebar-bg: rgba(21, 25, 33, 0.78);
+    --card: rgba(29, 34, 44, 0.78);
+    --card-strong: rgba(35, 41, 53, 0.86);
+    --card-hover: rgba(42, 49, 64, 0.88);
+    --input-bg: rgba(15, 19, 26, 0.55);
+    --line: rgba(255, 255, 255, 0.085);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --text: #e7ecf4;
+    --text-2: #b8c3d4;
+    --muted: #8c98ac;
+    --brand: #4c7dff;
+    --brand-hover: #3b6cf0;
+    --brand-soft: rgba(76, 125, 255, 0.14);
+    --brand-border: rgba(76, 125, 255, 0.34);
     --green: #34d399;
+    --green-soft: rgba(52, 211, 153, 0.12);
     --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.12);
     --red: #f87171;
-    --violet: #a78bfa;
+    --red-solid: #dc2626;
+    --red-hover: #ef4444;
+    --red-soft: rgba(248, 113, 113, 0.12);
+    --shadow: 0 10px 32px rgba(0, 0, 0, 0.24), 0 1px 2px rgba(0, 0, 0, 0.18);
+    --code-bg: rgba(0, 0, 0, 0.25);
   }
+  [data-theme="light"] {
+    color-scheme: light;
+    --bg: #f3efe7;
+    --glow-1: radial-gradient(900px 520px at 6% -10%, rgba(244, 183, 114, 0.24), transparent 62%);
+    --glow-2: radial-gradient(780px 520px at 98% 2%, rgba(128, 180, 246, 0.22), transparent 62%);
+    --sidebar-bg: rgba(250, 247, 241, 0.76);
+    --card: rgba(255, 253, 249, 0.72);
+    --card-strong: rgba(255, 255, 255, 0.9);
+    --card-hover: rgba(255, 255, 255, 0.96);
+    --input-bg: rgba(255, 255, 255, 0.74);
+    --line: rgba(30, 41, 59, 0.085);
+    --line-strong: rgba(30, 41, 59, 0.15);
+    --text: #1e293b;
+    --text-2: #334155;
+    --muted: #64748b;
+    --brand: #2563eb;
+    --brand-hover: #1d4ed8;
+    --brand-soft: rgba(37, 99, 235, 0.09);
+    --brand-border: rgba(37, 99, 235, 0.26);
+    --green: #059669;
+    --green-soft: rgba(5, 150, 105, 0.1);
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.1);
+    --red: #dc2626;
+    --red-solid: #dc2626;
+    --red-hover: #b91c1c;
+    --red-soft: rgba(220, 38, 38, 0.09);
+    --shadow: 0 10px 30px rgba(61, 52, 36, 0.055), 0 1px 3px rgba(61, 52, 36, 0.04);
+    --code-bg: rgba(30, 41, 59, 0.05);
+  }
+
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; max-width: 100%; overflow-x: hidden; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
     color: var(--text);
-    background:
-      radial-gradient(1200px 700px at 12% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
-      radial-gradient(900px 600px at 110% 10%, rgba(167, 139, 250, 0.12), transparent 55%),
-      linear-gradient(160deg, var(--bg1), var(--bg0) 70%);
+    background-color: var(--bg);
+    background-image: var(--glow-1), var(--glow-2);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
     min-height: 100vh;
-    padding: 22px 14px 40px;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color .25s ease, color .25s ease;
   }
-  .wrap { width: 100%; max-width: 920px; min-width: 0; margin: 0 auto; }
-  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; min-width: 0; }
-  header > div:last-of-type { min-width: 0; }
+  .glass {
+    background: var(--card);
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    border: 1px solid var(--line);
+  }
+
+  .app-shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 100vh; }
+
+  /* ── 左侧窄导航（桌面） ── */
+  .sidebar {
+    position: sticky; top: 0; height: 100vh; z-index: 20;
+    background: var(--sidebar-bg);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    border-right: 1px solid var(--line);
+    padding: 22px 14px 18px;
+    display: flex; flex-direction: column; min-width: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 0 6px 22px; min-width: 0; }
   .logo {
-    width: 52px; height: 52px; border-radius: 16px; flex: 0 0 auto;
+    width: 40px; height: 40px; border-radius: 11px; flex: 0 0 auto;
     display: grid; place-items: center;
-    background: linear-gradient(145deg, #1e3a5f, #0f172a);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    box-shadow: 0 10px 30px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255,255,255,0.08);
+    background: linear-gradient(145deg, #3b82f6, #2563eb);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
   }
-  .logo svg { width: 30px; height: 30px; }
-  h1 { font-size: 22px; margin: 0; letter-spacing: 0.5px; }
-  .sub { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; margin-left: auto; background: #64748b; box-shadow: 0 0 0 4px rgba(100,116,139,0.14); }
-  .dot.ok { background: var(--green); box-shadow: 0 0 0 4px rgba(52,211,153,0.14); }
-  .dot.bad { background: var(--red); box-shadow: 0 0 0 4px rgba(248,113,113,0.14); }
+  .logo svg { width: 23px; height: 23px; }
+  .brand-name { font-size: 15.5px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+  .brand-sub { font-size: 11px; color: var(--muted); margin-top: 3px; letter-spacing: .4px; }
+  .nav { display: grid; gap: 5px; }
+  .nav-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 10px 12px; border-radius: 9px; border: 0; background: transparent;
+    color: var(--text-2); font-size: 13.5px; font-weight: 500; text-align: left; cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .nav-btn svg { width: 17px; height: 17px; flex: 0 0 auto; opacity: .85; }
+  .nav-btn:hover { background: var(--brand-soft); color: var(--text); }
+  .nav-btn.active { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .nav-btn.active svg { opacity: 1; }
+  .sidebar-foot { margin-top: auto; padding: 14px 8px 2px; font-size: 11px; color: var(--muted); line-height: 1.7; }
 
-  .banner {
-    display: none; margin-bottom: 14px; padding: 11px 14px; border-radius: 12px;
-    background: rgba(251, 191, 36, 0.09); border: 1px solid rgba(251, 191, 36, 0.32);
-    color: #fde68a; font-size: 13px; line-height: 1.6;
+  /* ── 右侧主区域 ── */
+  .main-col { min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    position: sticky; top: 0; z-index: 15;
+    background: var(--sidebar-bg);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    border-bottom: 1px solid var(--line);
+    padding: 11px 22px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
   }
-  .banner.show { display: block; }
-  .platform-note { margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; font-size: 12px; line-height: 1.6;
-                   color: #9db2ce; background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.18); }
+  .topbar-left, .topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mobile-brand { display: none; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .mobile-brand .logo { width: 30px; height: 30px; border-radius: 8px; }
+  .mobile-brand .logo svg { width: 18px; height: 18px; }
 
-  .status-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-  .status-card {
-    min-width: 0; max-width: 100%;
-    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-    padding: 16px 18px; backdrop-filter: blur(10px);
-    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35);
+  .seg {
+    display: inline-flex; align-items: center; padding: 3px; border-radius: 10px;
+    background: var(--input-bg); border: 1px solid var(--line); gap: 2px; max-width: 100%;
   }
-  .label { color: var(--muted); font-size: 12px; letter-spacing: 1px; margin-bottom: 9px; }
-  .badge { display: inline-flex; align-items: center; gap: 7px; font-size: 19px; font-weight: 650; }
-  .badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .9; }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted); cursor: pointer;
+    font-family: inherit; font-size: 12.5px; font-weight: 500; padding: 6px 12px;
+    border-radius: 7px; white-space: nowrap; transition: all .15s ease;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button.active { background: var(--card-strong); color: var(--brand); box-shadow: 0 1px 4px rgba(0,0,0,0.1); font-weight: 600; }
+  .seg.fw-seg button { padding: 6px 11px; }
+  .seg.theme-seg button { display: inline-flex; align-items: center; gap: 5px; }
+  .seg.theme-seg svg { width: 14px; height: 14px; }
+
+  .mobile-tabs { display: none; }
+
+  .content { width: 100%; max-width: 1060px; margin: 0 auto; padding: 18px 22px 28px; min-width: 0; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-head { margin-bottom: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .page-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .2px; }
+  .page-desc { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
+
+  /* ── 卡片通用 ── */
+  .card { border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); min-width: 0; }
+  .card + .card { margin-top: 12px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text-2); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .card-label { font-size: 12px; color: var(--muted); letter-spacing: .5px; margin-bottom: 8px; }
+
+  .status-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 12px; }
+  .status-card { border-radius: 14px; padding: 14px 18px; box-shadow: var(--shadow); min-width: 0; }
+  .badge { display: inline-flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 700; line-height: 1.2; }
+  .badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px currentColor; opacity: .9; }
+  .badge .badge-label { }
+  /* 用柔和外圈替代大阴影 */
+  .badge::before { box-shadow: none; }
   .badge.ok { color: var(--green); }
   .badge.warn { color: var(--amber); }
   .badge.bad { color: var(--red); }
-  .badge.muted { color: #94a3b8; }
-  .meta { color: var(--muted); font-size: 12px; margin-top: 8px; word-break: break-all; overflow-wrap: anywhere; line-height: 1.5; }
-  .field-hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-top: 4px; word-break: break-all; }
-  .model-picker { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); min-width: 0; max-width: 100%; }
-  .model-picker > label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; line-height: 1.5; }
-  .model-picker-row { display: flex; gap: 8px; align-items: center; min-width: 0; max-width: 100%; }
-  .model-picker select {
-    flex: 1 1 0; width: auto; min-width: 0; max-width: 100%; font-family: inherit; font-size: 12.5px; color: var(--text);
-    background-color: rgba(2, 6, 23, 0.55); border: 1px solid var(--line); border-radius: 9px;
-    padding: 9px 28px 9px 10px; outline: none;
+  .badge.muted { color: var(--muted); }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 7px; line-height: 1.5; word-break: break-all; overflow-wrap: anywhere; }
+  .meta.model-now { color: var(--text-2); font-size: 12.5px; }
+
+  /* ── 模型切换区 ── */
+  .picker-bar { display: flex; align-items: center; gap: 10px; margin-top: 10px; min-width: 0; }
+  select, input, textarea {
+    font-family: inherit; color: var(--text); background-color: var(--input-bg);
+    border: 1px solid var(--line-strong); border-radius: 9px; outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  select:focus, input:focus, textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+  .picker-bar select {
+    flex: 1 1 0; min-width: 0; max-width: 100%; font-size: 13px; padding: 9px 30px 9px 11px;
     -webkit-appearance: none; appearance: none;
-    background-image: linear-gradient(45deg, transparent 50%, #8ea0b8 50%), linear-gradient(135deg, #8ea0b8 50%, transparent 50%);
-    background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
-    background-size: 5px 5px, 5px 5px;
-    background-repeat: no-repeat;
+    background-image: linear-gradient(45deg, transparent 50%, #8c98ac 50%), linear-gradient(135deg, #8c98ac 50%, transparent 50%);
+    background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+    background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
   }
-  .model-picker .btn.small { flex: 0 0 auto; white-space: nowrap; }
-  .btn.switch-btn { width: 100%; margin-top: 9px; padding: 10px 12px; font-size: 13.5px; font-weight: 600; }
-  .btn.switch-btn small { font-size: 11px; color: #93c5fd; }
-  .switch-hint { font-size: 11px; color: var(--muted); line-height: 1.6; margin-top: 7px; word-break: break-word; }
-  .model-picker select:focus { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 0 3px rgba(56,189,248,0.1); }
-  .progress { height: 4px; border-radius: 99px; background: rgba(148,163,184,0.16); margin-top: 10px; overflow: hidden; display: none; }
-  .progress.show { display: block; }
-  .progress > i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #38bdf8, #a78bfa); transition: width .6s ease; }
+  .picker-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .switch-note { font-size: 11.5px; color: var(--muted); line-height: 1.55; flex: 1 1 280px; min-width: 0; }
+  .switch-note b { color: var(--text-2); font-weight: 600; }
 
-  .actions { margin-top: 14px; display: grid; gap: 10px; }
-  .action-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-  .action-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-  button {
-    font-family: inherit; cursor: pointer; border: 0; border-radius: 13px;
-    transition: transform .08s ease, filter .15s ease, opacity .15s ease;
+  /* ── 按钮 ── */
+  button { font-family: inherit; cursor: pointer; transition: background .15s ease, filter .15s ease, transform .06s ease, opacity .15s ease; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { cursor: not-allowed; opacity: .48; filter: saturate(.55); }
+  .btn {
+    border: 1px solid var(--line-strong); background: var(--card-strong); color: var(--text);
+    border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 500;
   }
-  button:active { transform: translateY(1px); }
-  button:disabled { cursor: not-allowed; opacity: .42; filter: saturate(.6); }
-  .btn { color: var(--text); background: var(--card2); border: 1px solid var(--line); padding: 12px 10px; font-size: 14px; }
-  .btn:hover:not(:disabled) { filter: brightness(1.16); }
-  .btn small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 400; margin-top: 3px; }
-  .btn.primary {
-    padding: 15px 12px; font-size: 17px; font-weight: 700;
-    background: linear-gradient(135deg, #0ea5e9, #2563eb);
-    box-shadow: 0 12px 28px rgba(14, 165, 233, 0.28);
-    border: 1px solid rgba(125, 211, 252, 0.35);
-  }
-  .btn.primary small { color: rgba(226, 240, 255, 0.78); font-size: 11px; }
-  .btn.danger {
-    padding: 15px 12px; font-size: 17px; font-weight: 700;
-    background: linear-gradient(135deg, #b91c1c, #7f1d1d);
-    box-shadow: 0 12px 28px rgba(185, 28, 28, 0.22);
-    border: 1px solid rgba(252, 165, 165, 0.28);
-  }
-  .btn.danger small { color: rgba(255, 226, 226, 0.75); font-size: 11px; }
-  .btn.ghost { font-size: 13.5px; padding: 11px 8px; }
+  .btn:hover:not(:disabled) { background: var(--card-hover); border-color: var(--brand-border); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--brand-hover); filter: none; }
+  .btn.cyan { background: var(--brand-soft); border: 1px solid var(--brand-border); color: var(--brand); font-weight: 600; }
+  .btn.cyan:hover:not(:disabled) { background: var(--brand-soft); filter: brightness(1.06); }
+  .btn.small { padding: 8px 12px; font-size: 12.5px; white-space: nowrap; }
 
-  .busy { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 11px 14px;
-          background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
-          border-radius: 12px; color: #bae6fd; font-size: 13px; }
+  .action-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  .btn-hero {
+    border-radius: 12px; padding: 14px 14px; font-size: 16.5px; font-weight: 700; color: #fff; border: 0;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.16); letter-spacing: .3px;
+  }
+  .btn-hero small { display: block; font-size: 11.5px; font-weight: 400; opacity: .86; margin-top: 3px; letter-spacing: 0; }
+  .btn-hero.start { background: linear-gradient(135deg, #2f7cf6, #2563eb); }
+  .btn-hero.start:hover:not(:disabled) { background: linear-gradient(135deg, #3b88ff, #1d4ed8); }
+  .btn-hero.stop { background: linear-gradient(135deg, #e04444, #c62828); }
+  .btn-hero.stop:hover:not(:disabled) { background: linear-gradient(135deg, #ec5252, #b91c1c); }
+
+  .action-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+  .btn-sub {
+    background: var(--card); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--line-strong); color: var(--text); border-radius: 10px;
+    padding: 10px 8px; font-size: 13.5px; font-weight: 500; min-width: 0;
+  }
+  .btn-sub:hover:not(:disabled) { border-color: var(--brand-border); background: var(--card-strong); color: var(--brand); }
+
+  .busy { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px;
+          background: var(--brand-soft); border: 1px solid var(--brand-border); border-radius: 11px; color: var(--text); font-size: 12.5px; min-width: 0; }
   .busy[hidden] { display: none; }
-  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(125,211,252,0.3); border-top-color: #7dd3fc; animation: spin .8s linear infinite; flex: 0 0 auto; }
+  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(76,125,255,0.25); border-top-color: var(--brand); animation: spin .8s linear infinite; flex: 0 0 auto; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  .last { font-size: 12px; color: var(--muted); padding: 9px 13px; margin-top: 10px; background: var(--card);
+          backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--line);
+          border-radius: 10px; line-height: 1.5; word-break: break-word; }
+  .last.ok { color: var(--green); border-color: rgba(52,211,153,0.25); }
+  .last.fail { color: var(--red); border-color: rgba(248,113,113,0.25); }
 
-  .message { margin-top: 12px; }
-  .last { font-size: 12.5px; color: var(--muted); padding: 10px 13px; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; line-height: 1.55; word-break: break-word; }
-  .last.ok { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.25); }
-  .last.fail { color: #fecaca; border-color: rgba(248, 113, 113, 0.25); }
-  details.history { margin-top: 8px; }
-  details.history summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 6px 2px; user-select: none; }
-  details.history ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 5px; }
-  details.history li { font-size: 11.5px; color: var(--muted); padding: 6px 10px; background: rgba(15,23,42,0.55); border-radius: 8px; border-left: 2px solid #334155; line-height: 1.5; word-break: break-word; }
-  details.history li.ok { border-left-color: var(--green); }
-  details.history li.fail { border-left-color: var(--red); }
-
-  details.settings { margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-  details.settings > summary { cursor: pointer; padding: 14px 18px; font-size: 14px; font-weight: 600; color: #cfe3ff; user-select: none; list-style: none; }
-  details.settings > summary::-webkit-details-marker { display: none; }
-  details.settings > summary::before { content: "▸"; margin-right: 8px; color: var(--muted); display: inline-block; transition: transform .15s ease; }
-  details.settings[open] > summary::before { transform: rotate(90deg); }
-  .settings-body { padding: 4px 18px 18px; border-top: 1px solid var(--line); }
-  .section-title { font-size: 12px; color: var(--muted); letter-spacing: 1px; margin: 18px 0 8px; }
-  .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; }
-  .field { display: grid; gap: 5px; min-width: 0; }
+  /* ── 表单 / 设置页 ── */
+  .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; margin-top: 10px; }
+  .field { display: grid; gap: 5px; min-width: 0; align-content: start; }
   .field.full { grid-column: 1 / -1; }
-  .field label { font-size: 11.5px; color: var(--muted); }
-  .field input, .field textarea {
-    width: 100%; font-family: inherit; font-size: 12.5px; color: var(--text);
-    background: rgba(2, 6, 23, 0.55); border: 1px solid var(--line); border-radius: 9px;
-    padding: 8px 10px; outline: none;
-  }
-  .field input:focus, .field textarea:focus { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 0 3px rgba(56,189,248,0.1); }
-  .field textarea { resize: vertical; min-height: 54px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; }
+  .field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .field input, .field textarea, .field select { width: 100%; max-width: 100%; font-size: 13px; padding: 9px 11px; }
+  .field textarea { resize: vertical; min-height: 62px; line-height: 1.55; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .field-hint { font-size: 11.5px; color: var(--muted); line-height: 1.55; word-break: break-word; }
+  .divider { height: 1px; background: var(--line); margin: 14px 0; }
   .btn-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; align-items: center; }
-  .btn.small { padding: 8px 14px; font-size: 12.5px; }
-  .btn.cyan { background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.4); color: #bae6fd; }
-  .btn.green { background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.35); color: #a7f3d0; }
-  .hint { font-size: 11.5px; color: var(--muted); line-height: 1.65; margin: 8px 0 0; }
-  .hint code, .steps code { background: rgba(148,163,184,0.14); padding: 1px 5px; border-radius: 5px; font-size: 11px; }
-  .steps { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
-  .steps li { margin-bottom: 2px; }
-  pre.out { margin: 10px 0 0; padding: 10px 12px; background: rgba(2, 6, 23, 0.65); border: 1px solid var(--line); border-radius: 10px; color: #cbd5e1; font-size: 11px; line-height: 1.55; overflow: auto; max-height: 220px; white-space: pre-wrap; word-break: break-word; display: none; }
-  pre.out.show { display: block; }
-  .keybox { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; line-height: 1.5; color: #cbd5e1; background: rgba(2,6,23,0.55); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; word-break: break-all; white-space: pre-wrap; user-select: all; }
-  a.dl { color: #7dd3fc; text-decoration: none; font-size: 12.5px; }
+  .settings-msg { font-size: 12px; color: var(--muted); }
+  .settings-msg.ok { color: var(--green); }
+  .settings-msg.fail { color: var(--red); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; background: var(--code-bg); padding: 1px 5px; border-radius: 5px; word-break: break-all; }
+  .hint, .steps { font-size: 12px; color: var(--muted); line-height: 1.75; margin: 8px 0 0; }
+  .steps { padding-left: 18px; }
+  .steps li { margin-bottom: 4px; }
+  a.dl { color: var(--brand); text-decoration: none; }
   a.dl:hover { text-decoration: underline; }
-  .settings-msg { font-size: 12px; color: var(--muted); margin-left: 2px; }
-  .settings-msg.ok { color: #a7f3d0; }
-  .settings-msg.fail { color: #fecaca; }
-  footer { margin-top: 18px; text-align: center; color: #52637a; font-size: 11px; }
+  .platform-note { padding: 9px 12px; border-radius: 10px; font-size: 12px; line-height: 1.6; color: var(--text-2); background: var(--brand-soft); border: 1px solid var(--brand-border); margin-bottom: 12px; }
+  pre.out { margin: 10px 0 0; padding: 10px 12px; background: var(--input-bg); border: 1px solid var(--line); border-radius: 10px; color: var(--text-2); font-size: 11px; line-height: 1.55; overflow: auto; max-height: 200px; white-space: pre-wrap; word-break: break-word; display: none; }
+  pre.out.show { display: block; }
+  .keybox { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; color: var(--text-2); background: var(--input-bg); border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; word-break: break-all; white-space: pre-wrap; user-select: all; margin-top: 8px; }
+
+  details.sub-fold { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+  details.sub-fold summary { cursor: pointer; padding: 12px 16px; font-size: 13px; font-weight: 600; color: var(--text-2); list-style: none; }
+  details.sub-fold summary::-webkit-details-marker { display: none; }
+  details.sub-fold summary::before { content: "▸ "; color: var(--muted); }
+  details.sub-fold[open] summary::before { content: "▾ "; }
+  .fold-body { padding: 0 16px 16px; }
+
+  /* ── 日志页 ── */
+  .log-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 7px; }
+  .log-item { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; padding: 10px 12px; background: var(--input-bg); border-radius: 10px; border: 1px solid var(--line); min-width: 0; }
+  .log-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; }
+  .log-item.ok .log-dot { background: var(--green); }
+  .log-item.fail .log-dot { background: var(--red); }
+  .log-top { font-size: 12px; font-weight: 600; color: var(--text-2); display: flex; gap: 10px; flex-wrap: wrap; }
+  .log-msg { grid-column: 2; font-size: 12px; color: var(--muted); line-height: 1.55; word-break: break-word; }
+  .empty-tip { color: var(--muted); font-size: 12.5px; padding: 20px 0; text-align: center; }
 
   #toast {
     position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
-    background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(148,163,184,0.3); color: #e2e8f0;
-    padding: 10px 16px; border-radius: 12px; font-size: 13px; opacity: 0; pointer-events: none;
-    transition: opacity .18s ease, transform .18s ease; z-index: 99; max-width: 88vw;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+    background: var(--card-strong); backdrop-filter: blur(20px); border: 1px solid var(--line-strong);
+    color: var(--text); padding: 10px 16px; border-radius: 12px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
+    z-index: 99; max-width: min(88vw, 520px); box-shadow: 0 14px 36px rgba(0,0,0,0.22);
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  #toast.fail { border-color: rgba(248,113,113,0.45); color: #fecaca; }
+  #toast.fail { border-color: var(--red); color: var(--red); }
 
-  @media (max-width: 640px) {
-    body { padding: 12px 10px 30px; }
-    header { gap: 11px; margin-bottom: 14px; }
-    .logo { width: 44px; height: 44px; border-radius: 13px; }
-    .logo svg { width: 25px; height: 25px; }
-    .sub { font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
-    .status-grid, .action-main { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 960px) {
+    .seg.fw-seg button { padding: 6px 9px; font-size: 12px; }
+  }
+
+  @media (max-width: 860px) {
+    .app-shell { grid-template-columns: minmax(0, 1fr); }
+    .sidebar { display: none; }
+    .topbar { padding: 10px 12px; gap: 8px; flex-wrap: nowrap; }
+    .mobile-brand { display: flex; }
+    .topbar-left { display: none; }
+    .topbar-right { margin-left: auto; }
+    .seg.theme-seg button { padding: 5px 9px; font-size: 12px; }
+
+    .mobile-tabs {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px;
+      margin: 10px 12px 0; padding: 4px; border-radius: 12px;
+      background: var(--sidebar-bg); border: 1px solid var(--line);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    }
+    .mobile-tabs button {
+      border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500;
+      padding: 8px 4px; border-radius: 9px; cursor: pointer;
+    }
+    .mobile-tabs button.active { background: var(--card-strong); color: var(--brand); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+
+    .mobile-fw-bar { padding: 10px 12px 0; }
+    .mobile-fw-bar .seg { display: flex; width: 100%; }
+    .mobile-fw-bar .seg button { flex: 1 1 0; text-align: center; padding: 7px 4px; font-size: 12px; }
+
+    .content { padding: 12px 10px 28px; }
+    .status-grid { grid-template-columns: minmax(0, 1fr); }
+    .status-card, .card { padding: 14px; border-radius: 14px; }
+    .action-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .btn-hero { font-size: 15.5px; padding: 13px 8px; }
     .action-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .form-grid { grid-template-columns: minmax(0, 1fr); }
-    .status-card { padding: 14px 14px; border-radius: 14px; }
-    .settings-body { padding: 4px 14px 16px; }
-    details.settings > summary { padding: 13px 14px; }
-    .steps { padding-left: 16px; font-size: 12px; }
-    .hint { word-break: break-word; }
-    .field input, .field textarea, .model-picker select { max-width: 100%; font-size: 16px; }
-    .model-picker select { padding-top: 10px; padding-bottom: 10px; }
-    h1 { font-size: 19px; }
-    .badge { font-size: 17px; }
+    .picker-bar { flex-wrap: wrap; }
+    .picker-bar select { flex: 1 1 calc(100% - 84px); font-size: 16px; }
+    .field input, .field textarea, .field select { font-size: 16px; }
+    .field textarea { font-size: 14px; }
+    .picker-actions .btn.cyan { width: 100%; }
+    .switch-note { flex-basis: 100%; }
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="logo" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="1.9" stroke-linecap="round">
-        <path d="M12 3v9" />
-        <path d="M6.3 6.8a8 8 0 1 0 11.4 0" />
-      </svg>
+<div class="app-shell">
+  <!-- 左侧窄导航 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round">
+          <path d="M12 3v9" /><path d="M6.3 6.8a8 8 0 1 0 11.4 0" />
+        </svg>
+      </div>
+      <div style="min-width:0">
+        <div class="brand-name">本地模型启停器</div>
+        <div class="brand-sub">PCWAKE · FNOS</div>
+      </div>
     </div>
-    <div>
-      <h1>本地模型启停器</h1>
-      <p class="sub">Local Model Start-Stopper · 飞牛 · 远程开机 / 关机 · 本地模型启停 · Windows 版</p>
-    </div>
-    <span id="conn" class="dot" title="连接状态"></span>
-  </header>
+    <nav class="nav">
+      <button class="nav-btn active" data-nav="console" onclick="switchPage('console')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        控制台
+      </button>
+      <button class="nav-btn" data-nav="settings" onclick="switchPage('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        框架与设置
+      </button>
+      <button class="nav-btn" data-nav="logs" onclick="switchPage('logs')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10" stroke-linecap="round"/></svg>
+        操作日志
+      </button>
+    </nav>
+    <div class="sidebar-foot">飞牛原生应用 · WOL + SSH<br>版本 <span class="ver-text">v1.0.0</span></div>
+  </aside>
 
-  <div id="setupHint" class="banner">
-    还没有完成配置：请在下方「设置与 PC 端初始化」里下载 <code>setup-pc.ps1</code>，在 Windows 电脑上以管理员身份运行；把脚本最后显示的 <b>SSH 用户名</b> 填到下面「SSH 用户名」并保存，再点「读取电脑信息」自动补 MAC。
-  </div>
-
-  <section class="status-grid">
-    <div class="status-card">
-      <div class="label">电脑</div>
-      <div><span id="pcBadge" class="badge muted">检测中…</span></div>
-      <div id="pcMeta" class="meta">—</div>
-    </div>
-    <div class="status-card">
-      <div class="label">本地模型</div>
-      <div><span id="modelBadge" class="badge muted">检测中…</span></div>
-      <div id="modelMeta" class="meta">—</div>
-      <div id="modelProgressWrap" class="progress"><i id="modelProgress"></i></div>
-      <div class="model-picker">
-        <label for="modelSelect">目标模型（下方切换按钮与启动模型共用此选择框）</label>
-        <div class="model-picker-row">
-          <select id="modelSelect" onchange="selectModel(this.value)"></select>
-          <button class="btn small" type="button" onclick="refreshModels()">刷新列表</button>
+  <!-- 右侧主体 -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="seg fw-seg" id="fwSegDesktop" role="tablist" aria-label="推理框架">
+          <button type="button" data-fw="basalt" class="active" onclick="selectFramework('basalt')">Basalt</button>
+          <button type="button" data-fw="llamacpp" onclick="selectFramework('llamacpp')">llama.cpp</button>
+          <button type="button" data-fw="strata" onclick="selectFramework('strata')">Strata</button>
+          <button type="button" data-fw="custom" onclick="selectFramework('custom')">自定义</button>
         </div>
-        <button id="btnSwitchModel" class="btn cyan switch-btn" type="button" data-action="switch_model" onclick="doSwitchNow()">现在切换模型<small>模型服务运行中实时换模型，无需重启服务或电脑</small></button>
-        <div class="switch-hint">用法：先在下拉框选好目标模型。<b>服务已运行</b>时点「现在切换模型」立即热切换；<b>服务未运行 / 关机后</b>直接点下方「启动模型」或「一键启动」，会自动启动并加载这里选中的模型。</div>
-        <div id="modelsHint" class="meta"></div>
+      </div>
+      <div class="mobile-brand">
+        <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v9" /><path d="M6.3 6.8a8 8 0 1 0 11.4 0" /></svg></div>
+        本地模型启停器
+      </div>
+      <div class="topbar-right">
+        <div class="seg theme-seg" id="themeSeg" role="group" aria-label="主题模式">
+          <button type="button" data-mode="auto" onclick="setThemeMode('auto')">自动</button>
+          <button type="button" data-mode="light" onclick="setThemeMode('light')">白天</button>
+          <button type="button" data-mode="dark" onclick="setThemeMode('dark')">黑夜</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 手机端分段导航与框架选择 -->
+    <div class="mobile-tabs">
+      <button type="button" class="active" data-nav="console" onclick="switchPage('console')">控制台</button>
+      <button type="button" data-nav="settings" onclick="switchPage('settings')">设置</button>
+      <button type="button" data-nav="logs" onclick="switchPage('logs')">日志</button>
+    </div>
+    <div class="mobile-fw-bar">
+      <div class="seg" id="fwSegMobile">
+        <button type="button" data-fw="basalt" class="active" onclick="selectFramework('basalt')">Basalt</button>
+        <button type="button" data-fw="llamacpp" onclick="selectFramework('llamacpp')">llama.cpp</button>
+        <button type="button" data-fw="strata" onclick="selectFramework('strata')">Strata</button>
+        <button type="button" data-fw="custom" onclick="selectFramework('custom')">自定义</button>
       </div>
     </div>
-  </section>
 
-  <section class="actions">
-    <div class="action-main">
-      <button id="btnStartAll" class="btn primary" data-action="start_all" onclick="doAction('start_all')">一键启动<small>开机 + 启动模型</small></button>
-      <button id="btnStopAll" class="btn danger" data-action="stop_all" onclick="doAction('stop_all')">一键关闭<small>停止模型 + 关机</small></button>
-    </div>
-    <div class="action-row">
-      <button class="btn ghost" data-action="wake" onclick="doAction('wake')">开机</button>
-      <button class="btn ghost" data-action="shutdown" onclick="doAction('shutdown')">关机</button>
-      <button class="btn ghost" data-action="start_model" onclick="doAction('start_model')">启动模型</button>
-      <button class="btn ghost" data-action="stop_model" onclick="doAction('stop_model')">关闭模型</button>
-    </div>
-  </section>
+    <main class="content">
+      <!-- ════════ 页 1：控制台 ════════ -->
+      <section class="page active" id="page-console">
+        <div id="setupHint" class="platform-note" style="display:none">
+          还没有完成配置：请到「框架与设置」下载 <code>setup-pc.ps1</code> 在电脑上以管理员身份运行，并填写 SSH 用户名、IP、MAC 以及模型服务参数后保存。
+        </div>
 
-  <div id="busyBar" class="busy" hidden>
-    <span class="spinner"></span><span id="busyText">处理中…</span>
+        <div class="status-grid">
+          <div class="status-card glass">
+            <div class="card-label">电脑</div>
+            <div><span id="pcBadge" class="badge muted">检测中…</span></div>
+            <div id="pcMeta" class="meta">—</div>
+          </div>
+          <div class="status-card glass">
+            <div class="card-label" id="modelCardLabel">模型服务</div>
+            <div><span id="modelBadge" class="badge muted">检测中…</span></div>
+            <div id="modelMeta" class="meta model-now">—</div>
+            <div id="modelProgressWrap" style="display:none;margin-top:9px;height:4px;border-radius:99px;background:var(--line);overflow:hidden">
+              <i id="modelProgress" style="display:block;height:100%;width:0;background:var(--brand);transition:width .5s ease"></i>
+            </div>
+          </div>
+        </div>
+
+        <div class="card glass" style="margin-top:12px">
+          <div class="card-title">
+            <span id="pickerTitle">目标模型</span>
+            <span id="modelsHint" style="font-size:11.5px;font-weight:400;color:var(--muted)"></span>
+          </div>
+          <div class="picker-bar">
+            <select id="modelSelect" onchange="selectModel(this.value)" aria-label="目标模型"></select>
+            <button class="btn small" type="button" onclick="refreshModels()">刷新列表</button>
+          </div>
+          <div class="picker-actions">
+            <button id="btnSwitchModel" class="btn cyan" type="button" data-action="switch_model" onclick="doSwitchNow()">现在切换模型</button>
+            <div id="switchHint" class="switch-note"></div>
+          </div>
+        </div>
+
+        <div class="action-main">
+          <button id="btnStartAll" class="btn-hero start" data-action="start_all" onclick="doAction('start_all')">一键启动<small>开机 + 启动模型</small></button>
+          <button id="btnStopAll" class="btn-hero stop" data-action="stop_all" onclick="doAction('stop_all')">一键关闭<small>停止模型 + 关机</small></button>
+        </div>
+        <div class="action-row">
+          <button class="btn-sub" data-action="wake" onclick="doAction('wake')">开机</button>
+          <button class="btn-sub" data-action="shutdown" onclick="doAction('shutdown')">关机</button>
+          <button class="btn-sub" data-action="start_model" onclick="doAction('start_model')">启动模型</button>
+          <button class="btn-sub" data-action="stop_model" onclick="doAction('stop_model')">关闭模型</button>
+        </div>
+
+        <div id="busyBar" class="busy" hidden>
+          <span class="spinner"></span><span id="busyText" style="min-width:0;word-break:break-word">处理中…</span>
+        </div>
+        <div id="lastMsg" class="last">还没有操作记录</div>
+      </section>
+
+      <!-- ════════ 页 2：框架与设置 ════════ -->
+      <section class="page" id="page-settings">
+        <div class="page-head">
+          <div>
+            <h2 class="page-title">框架与设置</h2>
+            <p class="page-desc">各推理框架拥有独立档案，切换框架不会互相覆盖对方的地址、命令和所选模型。本面板为 Windows 版（仅飞牛管理员可见/可操作）。</p>
+          </div>
+        </div>
+
+        <!-- 外观主题与位置 -->
+        <div class="card glass">
+          <div class="card-title"><span>外观与日出日落</span><span id="sunInfo" style="font-size:11.5px;font-weight:400;color:var(--muted)"></span></div>
+          <div class="form-grid">
+            <div class="field full">
+              <label>定位城市 / 经纬度（用于计算当地日出日落，决定「自动」白天黑夜切换）</label>
+              <input id="themeLocationInput" placeholder="例如：上海 / 北京 / 深圳，或直接填 121.47,31.23；留空则用 GPS 定位或默认北京" onchange="applyLocationFromInput(this.value)">
+              <div class="field-hint">优先使用你填写的位置；不填时若允许浏览器定位则按定位计算，拿不到定位时默认按北京（116.41°E, 39.90°N）计算。</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn small" type="button" onclick="requestGpsLocation()">使用浏览器 GPS 定位</button>
+            <span id="locStatus" class="settings-msg"></span>
+          </div>
+        </div>
+
+        <!-- 电脑连接 -->
+        <div class="card glass">
+          <div class="card-title"><span>电脑连接（所有推理框架共用）</span></div>
+          <div class="form-grid">
+            <div class="field"><label>电脑 IP</label><input id="f_pc_ip" placeholder="192.168.31.56"></div>
+            <div class="field"><label>电脑 MAC（WOL 必需）</label><input id="f_pc_mac" placeholder="XX:XX:XX:XX:XX:XX"></div>
+            <div class="field"><label>广播地址</label><input id="f_pc_broadcast" placeholder="192.168.31.255"></div>
+            <div class="field"><label>SSH 端口</label><input id="f_pc_ssh_port" type="number" min="1" max="65535"></div>
+            <div class="field"><label>SSH 用户名</label><input id="f_ssh_user" placeholder="你的 Windows 账户名"></div>
+          </div>
+        </div>
+
+        <!-- 当前框架档案 -->
+        <div class="card glass">
+          <div class="card-title">
+            <span>推理框架档案：<span id="editingFwTitle" style="color:var(--brand)">Basalt</span></span>
+            <span style="font-size:11.5px;font-weight:400;color:var(--muted)">保存时仅更新此档案</span>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label>模型健康检查地址</label><input id="f_health_url" placeholder="http://电脑IP:端口/health"></div>
+            <div class="field"><label>模型列表地址</label><input id="f_models_url" placeholder="http://电脑IP:端口/v1/models"></div>
+            <div class="field full"><label>API Key 文件路径（可选；用于自动读取鉴权 Key）</label><input id="f_api_key_file" placeholder="你的模型服务目录\basalt.apikey"></div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="form-grid">
+            <div class="field" id="wrap_switch_mode">
+              <label>模型切换方式</label>
+              <select id="f_switch_mode" onchange="updateSwitchModeFields()"></select>
+              <div class="field-hint" id="switchModeHint"></div>
+            </div>
+            <div class="field" id="wrap_load_url">
+              <label>HTTP 加载接口路径</label>
+              <input id="f_load_url" placeholder="/v1/load">
+              <div class="field-hint">留空时默认使用模型服务根地址下的 <code>/v1/load</code>。</div>
+            </div>
+            <div class="field" id="wrap_load_param">
+              <label>HTTP 加载参数名</label>
+              <input id="f_load_param" placeholder="model">
+              <div class="field-hint">请求体参数键名，默认 <code>model</code>。</div>
+            </div>
+          </div>
+
+          <div class="form-grid" style="margin-top:12px">
+            <div class="field full">
+              <label>启动模型命令（通过 SSH 在电脑上执行，需后台分离启动）</label>
+              <textarea id="f_cmd_start" placeholder="粘贴你的启动脚本或命令，支持 {{model}} 占位符"></textarea>
+              <div class="field-hint" id="startCmdHint"></div>
+            </div>
+            <div class="field full">
+              <label>停止模型命令</label>
+              <textarea id="f_cmd_stop" placeholder="停止模型服务的 SSH 命令"></textarea>
+            </div>
+            <div class="field full">
+              <label>候选模型列表（可选，一行一个；用于服务接口只返回单个模型时补充下拉框）</label>
+              <textarea id="f_candidates" placeholder="例如每行填一个模型别名或完整模型文件路径：&#10;D:\models\qwen3-30b.gguf&#10;D:\models\deepseek-r1.gguf"></textarea>
+              <div class="field-hint">下拉框会把「模型服务接口抓到的列表」与「这里填的候选模型」合并显示。llama.cpp 单模型模式下建议在这里列出可选模型。</div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="form-grid">
+            <div class="field"><label>开机等待超时（秒）</label><input id="f_to_boot" type="number" min="10" max="600"></div>
+            <div class="field"><label>模型启动等待超时（秒）</label><input id="f_to_start" type="number" min="20" max="900"></div>
+            <div class="field"><label>模型停止等待超时（秒）</label><input id="f_to_stop" type="number" min="5" max="300"></div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn primary" onclick="saveConfig()">保存设置</button>
+            <button class="btn" onclick="probePc()">读取电脑信息</button>
+            <button class="btn small" onclick="loadConfig(true)">重新读取</button>
+            <span id="settingsMsg" class="settings-msg"></span>
+          </div>
+          <pre id="probeOut" class="out"></pre>
+        </div>
+
+        <!-- PC 端初始化 -->
+        <details class="sub-fold">
+          <summary>首次使用与 PC 端初始化（Windows 电脑端）</summary>
+          <div class="fold-body">
+            <div class="platform-note" style="margin-top:4px">电脑端仅支持 Windows 10 / 11（WOL + OpenSSH），Linux 端不在支持范围。开关机不限推理引擎；模型列表与热切换已在 Basalt 实测，llama.cpp / Strata 可通过「重启服务换模型」或配置接口适配。</div>
+            <ol class="steps">
+              <li>下载 <a class="dl" id="setupLink" href="#" target="_blank" rel="noopener">setup-pc.ps1</a>，在电脑上「以管理员身份运行 PowerShell」执行：<code>powershell -ExecutionPolicy Bypass -File .\setup-pc.ps1</code>（开启 OpenSSH、写入本机公钥、关闭快速启动、设置网卡 WOL）。</li>
+              <li>如果 Windows「可选功能」里装 OpenSSH 没反应：下载 <a class="dl" id="msiLink" href="#" target="_blank" rel="noopener">OpenSSH 离线安装包 (MSI)</a>（备用 <a class="dl" id="zipLink" href="#" target="_blank" rel="noopener">ZIP</a>），和 <code>setup-pc.ps1</code> 放到同一个文件夹再运行 setup。</li>
+              <li>重启进 BIOS 开启网络唤醒：<code>Wake on LAN</code> / <code>Power On By PCI-E</code> 设为 Enabled，关闭 <code>ErP Ready</code>；用有线网口，关机后网口灯应仍亮。</li>
+              <li>开机后在上方填好 SSH 用户名并保存，点「读取电脑信息」自动补 MAC。</li>
+              <li><b>注意</b>：重复运行 setup 脚本会覆盖电脑上的 <code>C:\pcwake</code> 启停脚本（运行前会自动备份为 <code>.bak</code>）。如果你手动定制过 Caddy 等逻辑，请先备份再重跑。</li>
+            </ol>
+            <div class="field-hint" style="margin-top:12px">本机 SSH 公钥（已嵌入 setup-pc.ps1）</div>
+            <div id="pubKeyBox" class="keybox">加载中…</div>
+            <div class="btn-row">
+              <button class="btn small" type="button" onclick="copyPubKey()">复制公钥</button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- ════════ 页 3：操作日志 ════════ -->
+      <section class="page" id="page-logs">
+        <div class="page-head">
+          <div>
+            <h2 class="page-title">操作日志</h2>
+            <p class="page-desc">最近执行的开机、关机与模型启停/切换记录（保留最近 30 条）。</p>
+          </div>
+          <button class="btn small" onclick="refresh()">立即刷新</button>
+        </div>
+        <div id="logsLastMsg" class="last" style="margin-bottom:10px">还没有操作记录</div>
+        <div class="card glass">
+          <ul id="historyList" class="log-list" style="margin-top:0"></ul>
+          <div id="emptyLogs" class="empty-tip" style="display:none">暂无操作记录</div>
+        </div>
+      </section>
+    </main>
   </div>
-
-  <section class="message">
-    <div id="lastMsg" class="last">还没有操作记录</div>
-    <details class="history">
-      <summary>操作记录</summary>
-      <ul id="historyList"></ul>
-    </details>
-  </section>
-
-  <details class="settings" id="settings">
-    <summary>设置与 PC 端初始化</summary>
-    <div class="settings-body">
-      <div class="platform-note">本面板为 <b>Windows 版</b>（仅飞牛管理员可见/可操作）：电脑端仅支持 Windows 10 / 11（WOL + OpenSSH），Linux 端不在支持范围。开关机不限推理引擎；模型列表/切换功能已验证于 Basalt。</div>
-      <div class="section-title">首次使用（Windows 电脑端）</div>
-      <ol class="steps">
-        <li>下载 <a class="dl" id="setupLink" href="#" target="_blank" rel="noopener">setup-pc.ps1</a>，在电脑上「以管理员身份运行 PowerShell」执行：<code>powershell -ExecutionPolicy Bypass -File .\setup-pc.ps1</code>（会开启 OpenSSH、写入本机公钥、关闭快速启动、设置网卡 WOL，并尝试生成本地模型服务启停脚本）。</li>
-        <li>如果 Windows「可选功能」里装 OpenSSH 没反应：下载 <a class="dl" id="msiLink" href="#" target="_blank" rel="noopener">OpenSSH 离线安装包 (MSI)</a>（备用 <a class="dl" id="zipLink" href="#" target="_blank" rel="noopener">ZIP</a>），和 <code>setup-pc.ps1</code> 放到同一个文件夹（或「下载」文件夹），再运行 setup 脚本，它会自动安装。</li>
-        <li>重启进 BIOS 开启网络唤醒（不同主板叫法不同）：<code>Wake on LAN</code> / <code>Power On By PCI-E</code> / <code>Resume by LAN</code> 设为 Enabled，并关闭 <code>ErP Ready</code> / 深度睡眠；确认板载网卡 Enabled，<code>F10</code> 保存。用有线网口，关机后网口灯应仍亮。</li>
-        <li>电脑开机后，把 setup 脚本最后显示的「SSH 用户」填到下方 <code>SSH 用户名</code> 并点「保存设置」；再点「读取电脑信息」自动补 MAC，确认后保存。</li>
-        <li>setup 脚本会尝试自动识别本机的模型服务目录并生成 <code>C:\pcwake</code> 下的启停脚本（当前版本已内置对 Basalt 目录的识别：<code>basalt_config.json</code> / <code>bin\basalt.exe</code>；若你的推理引擎不同，或识别错了目录，可直接修改这两个脚本，或在下面直接填写启动/停止命令）。<b>注意：重复运行 setup 会覆盖这两个脚本，手动改过请先备份。</b></li>
-        <li>最后做一次验证：电脑关机 → 点「开机」；启动模型 → 点「启动模型」；关闭 → 点「关闭模型」「关机」。</li>
-      </ol>
-
-      <div class="section-title">连接设置</div>
-      <div class="form-grid">
-        <div class="field"><label>电脑 IP</label><input id="f_pc_ip" placeholder="192.168.XXX.XXX"></div>
-        <div class="field"><label>电脑 MAC（WOL 必需）</label><input id="f_pc_mac" placeholder="XX:XX:XX:XX:XX:XX"></div>
-        <div class="field"><label>广播地址</label><input id="f_pc_broadcast" placeholder="192.168.XXX.255"></div>
-        <div class="field"><label>SSH 端口</label><input id="f_pc_ssh_port" type="number" min="1" max="65535"></div>
-        <div class="field"><label>SSH 用户名</label><input id="f_ssh_user" placeholder="你的电脑账户名"></div>
-        <div class="field"><label>模型名（显示用）</label><input id="f_model_name" placeholder="Qwen4-35B-A3B（默认，可自定义）"></div>
-        <div class="field full"><label>模型健康检查地址</label><input id="f_health_url" placeholder="http://192.168.XXX.XXX:模型服务端口号/health"></div>
-        <div class="field full"><label>模型列表地址</label><input id="f_models_url" placeholder="http://192.168.XXX.XXX:模型服务端口号/v1/models"></div>
-        <div class="field full"><label>API Key 文件（可选，用于读取模型列表；留空自动探测）</label><input id="f_api_key_file" placeholder="你的模型服务目录\xxx.apikey"></div>
-      </div>
-
-      <div class="section-title">命令（通过 SSH 在电脑上执行）</div>
-      <div class="form-grid">
-        <div class="field full"><label>启动模型命令（必须分离/后台启动，不能阻塞）</label><textarea id="f_cmd_start" placeholder="你的SSH启动模型命令（不会设置可以让AI辅助设置）"></textarea><div class="field-hint">首次使用这两项默认为空，需自行填写。运行过 setup-pc.ps1 且识别了 Basalt 后，通常可填：<code>powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\start-basalt.ps1</code></div></div>
-        <div class="field full"><label>停止模型命令</label><textarea id="f_cmd_stop" placeholder="你的SSH关闭模型命令（不会设置可以让AI辅助设置）"></textarea><div class="field-hint">对应上面的包装脚本：<code>powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\stop-basalt.ps1</code>（其他引擎可改为你自己的启停命令）</div></div>
-        <div class="field full"><label>关机命令</label><input id="f_cmd_shutdown" placeholder="shutdown /s /t 0"></div>
-      </div>
-
-      <div class="section-title">超时（秒）</div>
-      <div class="form-grid">
-        <div class="field"><label>开机等待</label><input id="f_to_boot" type="number" min="10" max="600"></div>
-        <div class="field"><label>模型启动等待</label><input id="f_to_start" type="number" min="20" max="900"></div>
-        <div class="field"><label>模型停止等待</label><input id="f_to_stop" type="number" min="5" max="300"></div>
-      </div>
-
-      <div class="btn-row">
-        <button class="btn cyan small" onclick="saveConfig()">保存设置</button>
-        <button class="btn green small" onclick="probePc()">读取电脑信息</button>
-        <button class="btn small" onclick="loadConfig(true)">重新读取</button>
-        <span id="settingsMsg" class="settings-msg"></span>
-      </div>
-      <pre id="probeOut" class="out"></pre>
-
-      <div class="section-title">本机 SSH 公钥（自动生成，已嵌入 setup-pc.ps1）</div>
-      <div id="pubKeyBox" class="keybox">加载中…</div>
-      <div class="btn-row">
-        <button class="btn small" onclick="copyPubKey()">复制公钥</button>
-      </div>
-      <p class="hint">电脑端会把公钥写入 <code>administrators_authorized_keys</code>（管理员账户）和用户自己的 <code>.ssh\authorized_keys</code>。如你的 Windows 用户名不是管理员，请用普通用户运行 SSH，并确保 <code>setup-pc.ps1</code> 里的 <code>-SshUser</code> 正确。</p>
-    </div>
-  </details>
-
-  <footer>pcwake · 飞牛原生应用 · WOL + SSH · <span id="ver"></span></footer>
 </div>
 <div id="toast"></div>
 
@@ -354,6 +624,10 @@
   var state = null;
   var lastConfig = null;
   var polling = false;
+  var editingFw = "basalt";
+  var activePage = "console";
+
+  var FW_NAMES = { basalt: "Basalt", llamacpp: "llama.cpp", strata: "Strata", custom: "自定义" };
   var ACTION_LABEL = {
     wake: "开机",
     shutdown: "关机",
@@ -363,6 +637,280 @@
     start_all: "一键启动",
     stop_all: "一键关闭"
   };
+
+  // ═══════════════════ 主题：自动/白天/黑夜 + 日出日落算法 ═══════════════════
+
+  var THEME_KEY = "pcwake_theme_mode";
+  var LOC_KEY = "pcwake_theme_location";
+  var DEFAULT_LOC = { lat: 39.9042, lon: 116.4074, label: "北京（默认）" };
+
+  // 常见城市经纬度（用于按城市名计算日出日落，本地查询不上传）
+  var CITY_TABLE = [
+    { keys: ["北京", "beijing"], lat: 39.9042, lon: 116.4074, label: "北京" },
+    { keys: ["上海", "shanghai"], lat: 31.2304, lon: 121.4737, label: "上海" },
+    { keys: ["天津", "tianjin"], lat: 39.3434, lon: 117.3616, label: "天津" },
+    { keys: ["重庆", "chongqing"], lat: 29.5630, lon: 106.5516, label: "重庆" },
+    { keys: ["广州", "guangzhou"], lat: 23.1291, lon: 113.2644, label: "广州" },
+    { keys: ["深圳", "shenzhen"], lat: 22.5431, lon: 114.0579, label: "深圳" },
+    { keys: ["杭州", "hangzhou"], lat: 30.2741, lon: 120.1551, label: "杭州" },
+    { keys: ["南京", "nanjing"], lat: 32.0603, lon: 118.7969, label: "南京" },
+    { keys: ["苏州", "suzhou"], lat: 31.2989, lon: 120.5853, label: "苏州" },
+    { keys: ["武汉", "wuhan"], lat: 30.5928, lon: 114.3055, label: "武汉" },
+    { keys: ["成都", "chengdu"], lat: 30.5728, lon: 104.0668, label: "成都" },
+    { keys: ["西安", "xi'an", "xian"], lat: 34.3416, lon: 108.9398, label: "西安" },
+    { keys: ["长沙", "changsha"], lat: 28.2282, lon: 112.9388, label: "长沙" },
+    { keys: ["郑州", "zhengzhou"], lat: 34.7466, lon: 113.6254, label: "郑州" },
+    { keys: ["济南", "jinan"], lat: 36.6512, lon: 117.1201, label: "济南" },
+    { keys: ["青岛", "qingdao"], lat: 36.0671, lon: 120.3826, label: "青岛" },
+    { keys: ["沈阳", "shenyang"], lat: 41.8057, lon: 123.4315, label: "沈阳" },
+    { keys: ["大连", "dalian"], lat: 38.9140, lon: 121.6147, label: "大连" },
+    { keys: ["哈尔滨", "harbin"], lat: 45.8038, lon: 126.5349, label: "哈尔滨" },
+    { keys: ["长春", "changchun"], lat: 43.8171, lon: 125.3235, label: "长春" },
+    { keys: ["合肥", "hefei"], lat: 31.8206, lon: 117.2272, label: "合肥" },
+    { keys: ["福州", "fuzhou"], lat: 26.0745, lon: 119.2965, label: "福州" },
+    { keys: ["厦门", "xiamen"], lat: 24.4798, lon: 118.0894, label: "厦门" },
+    { keys: ["南昌", "nanchang"], lat: 28.6829, lon: 115.8579, label: "南昌" },
+    { keys: ["昆明", "kunming"], lat: 24.8801, lon: 102.8329, label: "昆明" },
+    { keys: ["南宁", "nanning"], lat: 22.8170, lon: 108.3665, label: "南宁" },
+    { keys: ["贵阳", "guiyang"], lat: 26.6470, lon: 106.6302, label: "贵阳" },
+    { keys: ["海口", "haikou"], lat: 20.0440, lon: 110.1999, label: "海口" },
+    { keys: ["太原", "taiyuan"], lat: 37.8706, lon: 112.5489, label: "太原" },
+    { keys: ["石家庄", "shijiazhuang"], lat: 38.0428, lon: 114.5149, label: "石家庄" },
+    { keys: ["兰州", "lanzhou"], lat: 36.0611, lon: 103.8343, label: "兰州" },
+    { keys: ["乌鲁木齐", "urumqi"], lat: 43.8256, lon: 87.6168, label: "乌鲁木齐" },
+    { keys: ["拉萨", "lhasa"], lat: 29.6525, lon: 91.1721, label: "拉萨" },
+    { keys: ["香港", "hongkong"], lat: 22.3193, lon: 114.1694, label: "香港" },
+    { keys: ["澳门", "macau"], lat: 22.1987, lon: 113.5439, label: "澳门" },
+    { keys: ["台北", "taipei"], lat: 25.0330, lon: 121.5654, label: "台北" },
+    { keys: ["东京", "tokyo"], lat: 35.6762, lon: 139.6503, label: "东京" },
+    { keys: ["新加坡", "singapore"], lat: 1.3521, lon: 103.8198, label: "新加坡" },
+    { keys: ["纽约", "new york"], lat: 40.7128, lon: -74.0060, label: "纽约" },
+    { keys: ["洛杉矶", "los angeles"], lat: 34.0522, lon: -118.2437, label: "洛杉矶" },
+    { keys: ["伦敦", "london"], lat: 51.5074, lon: -0.1278, label: "伦敦" }
+  ];
+
+  function parseLocationText(text) {
+    var s = (text || "").trim();
+    if (!s) return null;
+    // 优先识别 "经度,纬度" 或 "lon,lat"（带 E/W/N/S 也可）
+    var m = s.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,，\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (m) {
+      var a = parseFloat(m[1]), b = parseFloat(m[2]);
+      var lon = a, lat = b;
+      if (Math.abs(a) <= 90 && Math.abs(b) > 90) { lat = a; lon = b; }
+      if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+        return { lat: lat, lon: lon, label: (s.length < 24 ? s : lat.toFixed(2) + "," + lon.toFixed(2)) };
+      }
+    }
+    var low = s.toLowerCase();
+    for (var i = 0; i < CITY_TABLE.length; i++) {
+      var c = CITY_TABLE[i];
+      for (var j = 0; j < c.keys.length; j++) {
+        if (low.indexOf(c.keys[j]) !== -1) {
+          return { lat: c.lat, lon: c.lon, label: c.label };
+        }
+      }
+    }
+    return null;
+  }
+
+  function getSavedLocation() {
+    try {
+      var raw = localStorage.getItem(LOC_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (o && typeof o.lat === "number" && typeof o.lon === "number") return o;
+    } catch (e) {}
+    return null;
+  }
+
+  function saveLocation(loc) {
+    try { localStorage.setItem(LOC_KEY, JSON.stringify(loc)); } catch (e) {}
+  }
+
+  function effectiveLocation() {
+    var inputVal = ($("themeLocationInput") && $("themeLocationInput").value || "").trim();
+    if (inputVal) {
+      var byInput = parseLocationText(inputVal);
+      if (byInput) return { loc: byInput, fromInput: true };
+    }
+    var saved = getSavedLocation();
+    if (saved) return { loc: saved, fromInput: false };
+    return { loc: DEFAULT_LOC, fromInput: false, isDefault: true };
+  }
+
+  // NOAA 近似日出日落计算（返回本地分钟数 [riseMin, setMin]，按设备本地时区）
+  function calcSunTimes(dateObj, lat, lon) {
+    function calcDay(y, m, d) {
+      var rad = Math.PI / 180;
+      var dayOfYear = Math.floor((Date.UTC(y, m, d) - Date.UTC(y, 0, 0)) / 86400000);
+      var gamma = (2 * Math.PI / 365) * (dayOfYear - 1 + 0.5);
+      var eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(gamma) - 0.032077 * Math.sin(gamma)
+        - 0.014615 * Math.cos(2 * gamma) - 0.040849 * Math.sin(2 * gamma));
+      var decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
+        - 0.006758 * Math.cos(2 * gamma) + 0.000907 * Math.sin(2 * gamma)
+        - 0.002697 * Math.cos(3 * gamma) + 0.00148 * Math.sin(3 * gamma);
+      var zenith = 90.833 * rad;
+      var latR = lat * rad;
+      var cosHa = (Math.cos(zenith) / (Math.cos(latR) * Math.cos(decl))) - (Math.tan(latR) * Math.tan(decl));
+      if (cosHa > 1 || cosHa < -1) return null; // 极昼极夜
+      var ha = Math.acos(cosHa) / rad; // 度
+      // 正午本地时间（分钟）：720 - 4*lon - eqTime + 时区偏移分钟
+      var localOffsetMin = -dateObj.getTimezoneOffset();
+      var noonLocal = 720 - 4 * lon - eqTime + localOffsetMin;
+      return { rise: noonLocal - 4 * ha, set: noonLocal + 4 * ha };
+    }
+    var y = dateObj.getFullYear(), m = dateObj.getMonth(), d = dateObj.getDate();
+    var res = calcDay(y, m, d);
+    if (!res) return { rise: 7 * 60, set: 19 * 60, polar: true };
+    return { rise: res.rise, set: res.set, polar: false };
+  }
+
+  function fmtMinutes(min) {
+    var v = Math.round(min) % 1440;
+    if (v < 0) v += 1440;
+    var hh = Math.floor(v / 60), mm = v % 60;
+    return (hh < 10 ? "0" + hh : hh) + ":" + (mm < 10 ? "0" + mm : mm);
+  }
+
+  function getThemeModePref() {
+    try {
+      var m = localStorage.getItem(THEME_KEY);
+      if (m === "auto" || m === "light" || m === "dark") return m;
+    } catch (e) {}
+    return "auto";
+  }
+
+  var currentEffectiveTheme = "dark";
+
+  function applyTheme() {
+    var mode = getThemeModePref();
+    var eff = mode;
+    var infoText = "";
+    var now = new Date();
+    var locRes = effectiveLocation();
+    var loc = locRes.loc;
+    var st = calcSunTimes(now, loc.lat, loc.lon);
+    var nowMin = now.getHours() * 60 + now.getMinutes();
+    var isDaytime = nowMin >= st.rise && nowMin < st.set;
+    if (mode === "auto") eff = isDaytime ? "light" : "dark";
+    currentEffectiveTheme = eff;
+    document.documentElement.setAttribute("data-theme", eff);
+
+    // 更新切换按钮选中态
+    Array.prototype.forEach.call(document.querySelectorAll("#themeSeg button"), function (b) {
+      b.classList.toggle("active", b.getAttribute("data-mode") === mode);
+    });
+    if (mode === "auto") {
+      infoText = (loc.label || "当前位置") + " · 日出 " + fmtMinutes(st.rise) + " · 日落 " + fmtMinutes(st.set) + (isDaytime ? "（白天时段）" : "（夜间时段）");
+    } else {
+      infoText = (mode === "light" ? "已固定白天模式" : "已固定黑夜模式") + " · " + (loc.label || "") + " 日出 " + fmtMinutes(st.rise) + " / 日落 " + fmtMinutes(st.set);
+    }
+    if ($("sunInfo")) $("sunInfo").textContent = infoText;
+  }
+
+  function setThemeMode(mode) {
+    try { localStorage.setItem(THEME_KEY, mode); } catch (e) {}
+    applyTheme();
+  }
+
+  function applyLocationFromInput(val) {
+    var s = (val || "").trim();
+    if (s && !parseLocationText(s)) {
+      toast("未识别该城市，可换大城市名或直接输入「经度,纬度」（如 121.47,31.23）", true);
+      return;
+    }
+    applyTheme();
+  }
+
+  function requestGpsLocation() {
+    var st = $("locStatus");
+    if (!navigator.geolocation) {
+      st.textContent = "当前环境不支持浏览器 GPS 定位，请输入城市名或经纬度。";
+      st.className = "settings-msg fail";
+      return;
+    }
+    st.textContent = "正在请求定位权限…";
+    st.className = "settings-msg";
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = pos.coords.latitude, lon = pos.coords.longitude;
+      saveLocation({ lat: lat, lon: lon, label: "GPS 定位 (" + lat.toFixed(2) + ", " + lon.toFixed(2) + ")" });
+      if ($("themeLocationInput")) $("themeLocationInput").value = "";
+      st.textContent = "定位成功，已按定位坐标计算日出日落。";
+      st.className = "settings-msg ok";
+      applyTheme();
+    }, function (err) {
+      st.textContent = "定位失败或被拒绝，请输入城市名或经纬度（留空则默认按北京计算）。";
+      st.className = "settings-msg fail";
+    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 3600000 });
+  }
+
+  // 初始化时恢复位置输入框（仅当用户手动输入过城市时才填入？这里只显示非默认非GPS标签？直接留空表示自动规则）
+  setInterval(applyTheme, 60000);
+  applyTheme();
+
+  // ═══════════════════ 页面与框架切换 ═══════════════════
+
+  function switchPage(p) {
+    activePage = p;
+    ["console", "settings", "logs"].forEach(function (name) {
+      $("page-" + name).classList.toggle("active", name === p);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (b) {
+      b.classList.toggle("active", b.getAttribute("data-nav") === p);
+    });
+    if (p === "settings") loadConfig(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderFwTabs(fw) {
+    ["fwSegDesktop", "fwSegMobile"].forEach(function (id) {
+      Array.prototype.forEach.call(document.querySelectorAll("#" + id + " button"), function (b) {
+        b.classList.toggle("active", b.getAttribute("data-fw") === fw);
+      });
+    });
+  }
+
+  async function selectFramework(fw) {
+    if (!FW_NAMES[fw]) return;
+    var curFw = (state && state.active_framework) || (lastConfig && lastConfig.active_framework) || "basalt";
+    if (fw === curFw) {
+      editingFw = fw;
+      loadConfig(false);
+      return;
+    }
+    try {
+      var r = await api("api/framework/select", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ framework: fw })
+      });
+      lastConfig = r.config || lastConfig;
+      editingFw = fw;
+      renderFwTabs(fw);
+      await refresh();
+      await refreshModels(true);
+      await loadConfig(false);
+      toast("已切换到推理框架：" + FW_NAMES[fw]);
+    } catch (e) {
+      toast("切换框架失败：" + e.message, true);
+    }
+  }
+
+  function updateSwitchNote(fw, swMode) {
+    var el = $("switchHint");
+    if (fw === "basalt") {
+      el.innerHTML = "当前 <b>Basalt</b>：下拉框选择即保存为目标模型。<b>现在切换模型</b>在服务运行中实时热切换；服务未运行时直接点下方 <b>启动模型</b> 自动启动并加载所选模型。";
+    } else if (swMode === "http") {
+      el.innerHTML = "当前框架切换方式为 <b>HTTP 接口热切换</b>：点 <b>现在切换模型</b> 调用加载接口实时换模型；冷启动请点下方 <b>启动模型</b>。";
+    } else if (swMode === "auto") {
+      el.innerHTML = "当前框架为 <b>自动模式</b>：填写了 HTTP 加载接口地址时优先热切换，未填则重启服务换模型（不会关闭电脑）。冷启动请点 <b>启动模型</b>。";
+    } else {
+      el.innerHTML = "当前框架切换方式为 <b>重启服务换模型</b>：点 <b>现在切换模型</b> 会停止旧模型进程并用所选模型重新启动服务（<b>不会关机或重启电脑</b>）。服务未运行时直接点 <b>启动模型</b>。";
+    }
+  }
+
+  // ═══════════════════ 通用 API 与渲染 ═══════════════════
 
   async function api(path, opts) {
     opts = opts || {};
@@ -400,6 +948,7 @@
   }
 
   function modelStatusText(m) {
+    if (m.from_candidate && !m.status) return "候选";
     var st = String(m.status || "").toLowerCase();
     if (st === "loaded" || st.indexOf("loaded") === 0) return m.asleep ? "已休眠" : "已加载";
     if (st.indexOf("loading") === 0) return "加载中";
@@ -414,7 +963,7 @@
     var sel = $("modelSelect");
     var models = state.models || [];
     var selected = state.selected_model || "";
-    var sig = JSON.stringify([selected, models.map(function (m) { return [m.id, m.status, m.asleep]; })]);
+    var sig = JSON.stringify([selected, models.map(function (m) { return [m.id, m.status, m.asleep, m.from_candidate]; })]);
     if (sel.dataset.sig !== sig) {
       var html = '<option value="">（自动：由模型服务决定）</option>';
       var seen = {};
@@ -424,7 +973,7 @@
         html += '<option value="' + esc(m.id) + '">' + esc(m.id + (st ? " · " + st : "")) + '</option>';
       });
       if (selected && !seen[selected]) {
-        html += '<option value="' + esc(selected) + '">' + esc(selected + " · 配置中（当前未列出）") + '</option>';
+        html += '<option value="' + esc(selected) + '">' + esc(selected + " · 已选模型") + '</option>';
       }
       sel.innerHTML = html;
       sel.dataset.sig = sig;
@@ -432,24 +981,23 @@
     sel.value = selected;
     var hint = "";
     if (state.models_error) hint = state.models_error;
-    else if (models.length) hint = "共 " + models.length + " 个模型" + (state.models_cached ? "（上次缓存）" : "");
+    else if (models.length) hint = "共 " + models.length + " 个候选/已注册模型";
     $("modelsHint").textContent = hint;
   }
 
   function render() {
     if (!state) return;
-    var pc = state.pc || {};
+    var fw = state.active_framework || "basalt";
+    renderFwTabs(fw);
+    $("modelCardLabel").textContent = "模型服务 · " + (FW_NAMES[fw] || fw);
     var m = state.model || {};
+    var pc = state.pc || {};
 
-    if (pc.online) {
-      setBadge($("pcBadge"), "在线", "ok");
-    } else {
-      setBadge($("pcBadge"), "离线", "muted");
-    }
+    setBadge($("pcBadge"), pc.online ? "在线" : "离线", pc.online ? "ok" : "muted");
     var pcMeta = (pc.ip || "—");
     if (pc.mac) pcMeta += " · " + pc.mac;
     else pcMeta += " · 未配置 MAC";
-    if (pc.online && !pc.ssh) pcMeta += " · SSH 未就绪（sshd 没在运行？）";
+    if (pc.online && !pc.ssh) pcMeta += " · SSH 未就绪";
     $("pcMeta").textContent = pcMeta;
 
     var label = "未知", cls = "warn", pct = null;
@@ -463,21 +1011,25 @@
       case "stopped": label = "未运行"; cls = "muted"; break;
       case "offline": label = "电脑离线"; cls = "muted"; break;
       case "unconfigured": label = "未配置"; cls = "warn"; break;
-      default: label = "未知"; cls = "warn";
+      default: label = "未运行 / 未知"; cls = "muted";
     }
     setBadge($("modelBadge"), label, cls);
-    var modelMeta = m.name || "—";
-    if (m.loaded_model && m.loaded_model !== m.name) modelMeta += " · 当前加载: " + m.loaded_model;
-    if (m.detail) modelMeta += " · " + m.detail;
+    var modelMeta = (m.loaded_model && m.state === "ready") ? ("当前加载：" + m.loaded_model) : (m.state === "unconfigured" ? "请到「框架与设置」填写模型服务地址" : (m.state === "loading" ? "正在加载模型…" : "当前无已加载模型"));
+    if (m.detail && m.detail.indexOf("models:") === 0) modelMeta = m.detail;
     $("modelMeta").textContent = modelMeta;
     renderModelPicker();
+
     if (m.state === "loading") {
-      $("modelProgressWrap").classList.add("show");
+      $("modelProgressWrap").style.display = "block";
       var w = pct === null ? 35 : Math.max(4, Math.min(100, pct));
       $("modelProgress").style.width = w + "%";
     } else {
-      $("modelProgressWrap").classList.remove("show");
+      $("modelProgressWrap").style.display = "none";
     }
+
+    // 切换按钮说明
+    var swMode = state.switch_mode || (lastConfig && lastConfig.model && lastConfig.model.switch_mode) || "http";
+    updateSwitchNote(fw, swMode);
 
     var busy = !!state.busy;
     Array.prototype.forEach.call(document.querySelectorAll("[data-action]"), function (btn) {
@@ -487,35 +1039,53 @@
     var busyBar = $("busyBar");
     if (busy) {
       busyBar.hidden = false;
-      var t = ACTION_LABEL[state.busy] || state.busy;
-      $("busyText").textContent = t + "… " + (state.progress || "");
+      $("busyText").textContent = (ACTION_LABEL[state.busy] || state.busy) + "… " + (state.progress || "");
     } else {
       busyBar.hidden = true;
     }
 
     var last = state.last;
     var lastEl = $("lastMsg");
+    var logsLast = $("logsLastMsg");
     if (last) {
-      lastEl.textContent = last.time + " · " + (ACTION_LABEL[last.action] || last.action) + " · " + last.message;
+      var txt = last.time + " · " + (ACTION_LABEL[last.action] || last.action) + " · " + last.message;
+      lastEl.textContent = txt;
       lastEl.className = "last " + (last.ok ? "ok" : "fail");
+      logsLast.textContent = txt;
+      logsLast.className = "last " + (last.ok ? "ok" : "fail");
     } else {
       lastEl.textContent = "还没有操作记录";
       lastEl.className = "last";
+      logsLast.textContent = "还没有操作记录";
+      logsLast.className = "last";
     }
 
     var hist = state.history || [];
     var ul = $("historyList");
     ul.innerHTML = "";
+    $("emptyLogs").style.display = hist.length ? "none" : "block";
     for (var i = hist.length - 1; i >= 0; i--) {
       var h = hist[i];
       var li = document.createElement("li");
-      li.className = h.ok ? "ok" : "fail";
-      li.textContent = h.time + " · " + (ACTION_LABEL[h.action] || h.action) + " · " + h.message;
+      li.className = "log-item " + (h.ok ? "ok" : "fail");
+      var dot = document.createElement("span");
+      dot.className = "log-dot";
+      var top = document.createElement("div");
+      top.className = "log-top";
+      top.textContent = (h.time || "") + " · " + (ACTION_LABEL[h.action] || h.action);
+      var msg = document.createElement("div");
+      msg.className = "log-msg";
+      msg.textContent = h.message || "";
+      li.appendChild(dot);
+      li.appendChild(top);
+      li.appendChild(msg);
       ul.appendChild(li);
     }
 
-    $("setupHint").classList.toggle("show", !state.configured);
-    if (state.version) $("ver").textContent = "v" + state.version;
+    $("setupHint").style.display = state.configured ? "none" : "block";
+    Array.prototype.forEach.call(document.querySelectorAll(".ver-text"), function (el) {
+      el.textContent = "v" + (state.version || "1.0.0");
+    });
   }
 
   async function refresh() {
@@ -523,12 +1093,9 @@
     polling = true;
     try {
       state = await api("api/status");
-      $("conn").className = "dot ok";
-      $("conn").title = "已连接";
       render();
     } catch (e) {
-      $("conn").className = "dot bad";
-      $("conn").title = "连接失败：" + e.message;
+      // 静默失败，下一次轮询重试
     } finally {
       polling = false;
     }
@@ -548,29 +1115,147 @@
     }
   }
 
+  async function selectModel(v) {
+    try {
+      await api("api/model/select", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: v })
+      });
+      toast(v ? ("已选目标模型：" + v) : "已设为自动：由模型服务决定");
+      await refresh();
+    } catch (e) {
+      toast(e.message, true);
+      await refresh();
+    }
+  }
+
+  async function doSwitchNow() {
+    if (state && state.busy) return;
+    var v = ($("modelSelect").value || "").trim();
+    if (!v) {
+      toast("请先在上面的下拉框里选择一个具体模型", true);
+      return;
+    }
+    // 确保下拉框当前选择已保存到服务端（用户可能在选完后直接点按钮）
+    var curSelected = (state && state.selected_model) || "";
+    if (v !== curSelected) {
+      try {
+        await api("api/model/select", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: v })
+        });
+      } catch (e) {
+        toast("保存所选模型失败：" + e.message, true);
+        return;
+      }
+    }
+    var mstate = state && state.model ? state.model.state : "";
+    if (mstate === "unreachable" || mstate === "stopped" || mstate === "offline") {
+      toast("模型服务当前未在运行，请直接点下方「启动模型」", true);
+      return;
+    }
+    await doAction("switch_model");
+  }
+
+  async function refreshModels(silent) {
+    try {
+      await api("api/models");
+      await refresh();
+      if (!silent) toast("模型列表已刷新");
+    } catch (e) {
+      if (!silent) toast("刷新失败：" + e.message, true);
+    }
+  }
+
+  // ═══════════════════ 设置页（按框架独立档案） ═══════════════════
+
   function field(id) { return $(id).value; }
+
+  function updateSwitchModeFields() {
+    var sm = $("f_switch_mode").value;
+    var showHttp = (sm === "http" || sm === "auto");
+    $("wrap_load_url").style.display = showHttp ? "" : "none";
+    $("wrap_load_param").style.display = showHttp ? "" : "none";
+  }
+
+  function populateSwitchModes(fw, current) {
+    var sel = $("f_switch_mode");
+    var opts = [];
+    if (fw === "basalt") {
+      opts = [{ v: "http", t: "HTTP 接口热切换（/v1/load，默认）" }];
+      $("wrap_switch_mode").style.display = "none";
+      $("wrap_load_url").style.display = "";
+      $("wrap_load_param").style.display = "";
+    } else if (fw === "llamacpp") {
+      opts = [
+        { v: "restart", t: "重启服务换模型（推荐，兼容单模型进程）" },
+        { v: "http", t: "HTTP 接口热切换（适用于 router 模式）" }
+      ];
+      $("wrap_switch_mode").style.display = "";
+    } else if (fw === "strata") {
+      opts = [
+        { v: "auto", t: "自动（填了 HTTP 加载接口则热切换，否则重启换模型）" },
+        { v: "http", t: "HTTP 接口热切换" },
+        { v: "restart", t: "重启服务换模型" }
+      ];
+      $("wrap_switch_mode").style.display = "";
+    } else {
+      opts = [
+        { v: "restart", t: "重启服务换模型" },
+        { v: "http", t: "HTTP 接口热切换" }
+      ];
+      $("wrap_switch_mode").style.display = "";
+    }
+    sel.innerHTML = opts.map(function (o) { return '<option value="' + o.v + '">' + o.t + '</option>'; }).join("");
+    sel.value = current || opts[0].v;
+    if (fw === "basalt") sel.value = "http";
+    updateSwitchModeFields();
+  }
 
   async function loadConfig(showMsg) {
     try {
       var r = await api("api/config");
       var c = r.config;
       lastConfig = c;
+      var fw = c.active_framework || "basalt";
+      editingFw = fw;
+      renderFwTabs(fw);
+      var p = (c.profiles && c.profiles[fw]) ? c.profiles[fw] : {
+        name: FW_NAMES[fw], health_url: c.model.health_url, models_url: c.model.models_url,
+        api_key_file: c.model.api_key_file, selected: c.model.selected, candidates: c.model.candidates || [],
+        cmd_start: c.commands.start, cmd_stop: c.commands.stop, switch_mode: c.model.switch_mode || (fw === "basalt" ? "http" : "restart"),
+        load_url: c.model.load_url || "", load_param: c.model.load_param || "model", timeouts: c.timeouts
+      };
+      $("editingFwTitle").textContent = FW_NAMES[fw] || fw;
       $("f_pc_ip").value = c.pc.ip || "";
       $("f_pc_mac").value = c.pc.mac || "";
       $("f_pc_broadcast").value = c.pc.broadcast || "";
       $("f_pc_ssh_port").value = c.pc.ssh_port;
       $("f_ssh_user").value = c.ssh.user || "";
-      $("f_model_name").value = c.model.name || "";
-      $("f_health_url").value = c.model.health_url || "";
-      $("f_models_url").value = c.model.models_url || "";
-      $("f_api_key_file").value = c.model.api_key_file || "";
-      $("f_cmd_start").value = c.commands.start || "";
-      $("f_cmd_stop").value = c.commands.stop || "";
-      $("f_cmd_shutdown").value = c.commands.shutdown || "";
-      $("f_to_boot").value = c.timeouts.boot;
-      $("f_to_start").value = c.timeouts.model_start;
-      $("f_to_stop").value = c.timeouts.model_stop;
-      if (showMsg) msg("已重新读取", true);
+
+      $("f_health_url").value = p.health_url || "";
+      $("f_models_url").value = p.models_url || "";
+      $("f_api_key_file").value = p.api_key_file || "";
+      populateSwitchModes(fw, p.switch_mode);
+      $("f_load_url").value = p.load_url || "";
+      $("f_load_param").value = p.load_param || "model";
+      $("f_cmd_start").value = p.cmd_start || "";
+      $("f_cmd_stop").value = p.cmd_stop || "";
+      $("f_candidates").value = (p.candidates || []).join("\n");
+      $("f_to_boot").value = p.timeouts.boot;
+      $("f_to_start").value = p.timeouts.model_start;
+      $("f_to_stop").value = p.timeouts.model_stop;
+
+      if (fw === "basalt") {
+        $("startCmdHint").innerHTML = "Basalt 冷启动会自动将目标模型提升到 <code>basalt_config.json</code> 首位，避免默认预加载顶掉所选模型。";
+      } else if (fw === "llamacpp") {
+        $("startCmdHint").innerHTML = "支持 <code>{{model}}</code> 占位符；若直接粘贴带 <code>-m 路径.gguf</code> 或 <code>--model 路径.gguf</code> 的原生命令，切换时会自动替换该模型参数。命令需后台启动（如计划任务）。llama.cpp 单模型模式建议在下方「候选模型列表」列出可选模型文件。";
+      } else {
+        $("startCmdHint").innerHTML = "支持 <code>{{model}}</code> 占位符（若未写占位符但命令带 <code>-m/--model</code> 参数，会自动替换）；未含参数且使用重启模式时，会直接用启动命令拉起服务。";
+      }
+      if (showMsg) msg("已重新读取（当前档案：" + (FW_NAMES[fw] || fw) + "）", true);
     } catch (e) {
       msg("读取配置失败：" + e.message, false);
     }
@@ -594,6 +1279,26 @@
   }
 
   async function saveConfig() {
+    var fw = editingFw || "basalt";
+    var p = (lastConfig && lastConfig.profiles && lastConfig.profiles[fw]) ? JSON.parse(JSON.stringify(lastConfig.profiles[fw])) : {};
+    p.health_url = field("f_health_url").trim();
+    p.models_url = field("f_models_url").trim();
+    p.api_key_file = field("f_api_key_file").trim();
+    p.switch_mode = field("f_switch_mode").value || (fw === "basalt" ? "http" : "restart");
+    p.load_url = field("f_load_url").trim();
+    p.load_param = field("f_load_param").trim() || "model";
+    p.cmd_start = field("f_cmd_start").trim();
+    p.cmd_stop = field("f_cmd_stop").trim();
+    p.candidates = field("f_candidates").split(/[\r\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    p.timeouts = {
+      boot: Number(field("f_to_boot")),
+      model_start: Number(field("f_to_start")),
+      model_stop: Number(field("f_to_stop"))
+    };
+    // 保留该档案原有 selected
+    if (lastConfig && lastConfig.profiles && lastConfig.profiles[fw]) {
+      p.selected = lastConfig.profiles[fw].selected || "";
+    }
     var body = {
       pc: {
         ip: field("f_pc_ip").trim(),
@@ -602,31 +1307,17 @@
         ssh_port: Number(field("f_pc_ssh_port"))
       },
       ssh: { user: field("f_ssh_user").trim() },
-      model: {
-        name: field("f_model_name").trim(),
-        health_url: field("f_health_url").trim(),
-        models_url: field("f_models_url").trim(),
-        api_key_file: field("f_api_key_file").trim(),
-        selected: (state && typeof state.selected_model === "string") ? state.selected_model : ((lastConfig && lastConfig.model && lastConfig.model.selected) || "")
-      },
-      commands: {
-        start: field("f_cmd_start").trim(),
-        stop: field("f_cmd_stop").trim(),
-        shutdown: field("f_cmd_shutdown").trim()
-      },
-      timeouts: {
-        boot: Number(field("f_to_boot")),
-        model_start: Number(field("f_to_start")),
-        model_stop: Number(field("f_to_stop"))
-      }
+      profiles: {}
     };
+    body.profiles[fw] = p;
     try {
-      await api("api/config", {
+      var r = await api("api/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
       });
-      msg("已保存", true);
+      lastConfig = r.config;
+      msg("已保存「" + (FW_NAMES[fw] || fw) + "」档案与电脑连接设置", true);
       await refresh();
     } catch (e) {
       msg(e.message, false);
@@ -650,8 +1341,8 @@
         return;
       }
       out.textContent = JSON.stringify(r.info, null, 2);
-      msg(r.auto_filled ? "已读取，并自动补全了 MAC / SSH 用户名，请检查后保存" : "已读取电脑信息", true);
-      await loadConfig();
+      msg(r.auto_filled ? "已读取并自动补全信息，请检查后保存" : "已读取电脑信息", true);
+      await loadConfig(false);
       await refresh();
     } catch (e) {
       out.textContent = "失败：" + e.message;
@@ -674,46 +1365,11 @@
     }
   }
 
-  async function selectModel(v) {
-    try {
-      await api("api/model/select", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: v })
-      });
-      toast(v ? ("已选目标模型（启动/切换共用）：" + v) : "已设为自动：由模型服务决定");
-      await refresh();
-    } catch (e) {
-      toast(e.message, true);
-      await refresh();
-    }
-  }
-
-  async function doSwitchNow() {
-    if (state && state.busy) return;
-    var v = ($("modelSelect").value || "").trim();
-    if (!v) {
-      toast("请先在上面的下拉框里选择一个具体模型", true);
-      return;
-    }
-    var mstate = state && state.model ? state.model.state : "";
-    if (mstate === "unreachable" || mstate === "stopped" || mstate === "offline") {
-      toast("模型服务当前未在运行，请直接点下方「启动模型」，会自动加载所选模型", true);
-      return;
-    }
-    await doAction("switch_model");
-  }
-
-  async function refreshModels() {
-    try {
-      await api("api/models");
-      await refresh();
-      toast("模型列表已刷新");
-    } catch (e) {
-      toast("刷新失败：" + e.message, true);
-    }
-  }
-
+  window.switchPage = switchPage;
+  window.selectFramework = selectFramework;
+  window.setThemeMode = setThemeMode;
+  window.applyLocationFromInput = applyLocationFromInput;
+  window.requestGpsLocation = requestGpsLocation;
   window.selectModel = selectModel;
   window.doSwitchNow = doSwitchNow;
   window.refreshModels = refreshModels;
@@ -722,8 +1378,9 @@
   window.probePc = probePc;
   window.loadConfig = loadConfig;
   window.copyPubKey = copyPubKey;
+  window.updateSwitchModeFields = updateSwitchModeFields;
 
-  loadConfig();
+  loadConfig(false);
   refresh();
   setInterval(refresh, 2500);
 })();

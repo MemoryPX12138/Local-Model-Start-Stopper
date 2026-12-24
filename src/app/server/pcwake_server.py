@@ -59,7 +59,69 @@ ACTION_LOG_PATH = os.path.join(DATA_DIR, "actions.log")
 SSH_BIN = "/usr/bin/ssh"
 SSH_KEYGEN = "/usr/bin/ssh-keygen"
 
+FRAMEWORKS = ("basalt", "llamacpp", "strata", "custom")
+
+PROFILE_DEFAULTS = {
+    "basalt": {
+        "name": "Basalt",
+        "health_url": "",
+        "models_url": "",
+        "api_key_file": "",
+        "selected": "",
+        "candidates": [],
+        "cmd_start": "",
+        "cmd_stop": "",
+        "switch_mode": "http",
+        "load_url": "",
+        "load_param": "model",
+        "timeouts": {"boot": 120, "model_start": 180, "model_stop": 25},
+    },
+    "llamacpp": {
+        "name": "llama.cpp",
+        "health_url": "",
+        "models_url": "",
+        "api_key_file": "",
+        "selected": "",
+        "candidates": [],
+        "cmd_start": "",
+        "cmd_stop": "",
+        "switch_mode": "restart",
+        "load_url": "/v1/load",
+        "load_param": "model",
+        "timeouts": {"boot": 120, "model_start": 180, "model_stop": 30},
+    },
+    "strata": {
+        "name": "Strata",
+        "health_url": "",
+        "models_url": "",
+        "api_key_file": "",
+        "selected": "",
+        "candidates": [],
+        "cmd_start": "",
+        "cmd_stop": "",
+        "switch_mode": "auto",
+        "load_url": "",
+        "load_param": "model",
+        "timeouts": {"boot": 120, "model_start": 180, "model_stop": 30},
+    },
+    "custom": {
+        "name": "自定义",
+        "health_url": "",
+        "models_url": "",
+        "api_key_file": "",
+        "selected": "",
+        "candidates": [],
+        "cmd_start": "",
+        "cmd_stop": "",
+        "switch_mode": "restart",
+        "load_url": "",
+        "load_param": "model",
+        "timeouts": {"boot": 120, "model_start": 180, "model_stop": 30},
+    },
+}
+
 DEFAULT_CONFIG = {
+    "active_framework": "basalt",
     "pc": {
         "mac": "",
         "ip": "",
@@ -69,23 +131,7 @@ DEFAULT_CONFIG = {
     "ssh": {
         "user": "",
     },
-    "model": {
-        "name": "Qwen4-35B-A3B",
-        "health_url": "",
-        "models_url": "",
-        "api_key_file": "",
-        "selected": "",
-    },
-    "commands": {
-        "start": "",
-        "stop": "",
-        "shutdown": "shutdown /s /t 0",
-    },
-    "timeouts": {
-        "boot": 120,
-        "model_start": 180,
-        "model_stop": 25,
-    },
+    "profiles": copy.deepcopy(PROFILE_DEFAULTS),
 }
 
 STARTED_AT = time.time()
@@ -156,15 +202,144 @@ def norm_int(value, field, lo, hi):
     return n
 
 
-def normalize_config(raw):
-    cfg = deep_merge(DEFAULT_CONFIG, raw if isinstance(raw, dict) else {})
-    pc = cfg["pc"]
+def _norm_candidates(value):
+    items = []
+    if isinstance(value, str):
+        lines = re.split(r"[\r\n]+", value)
+    elif isinstance(value, list):
+        lines = value
+    else:
+        lines = []
+    for line in lines:
+        s = str(line or "").strip()
+        if s and s not in items:
+            items.append(s[:500])
+        if len(items) >= 200:
+            break
+    return items
+
+
+def normalize_profile(fw, raw_p):
+    base = copy.deepcopy(PROFILE_DEFAULTS[fw])
+    p = deep_merge(base, raw_p if isinstance(raw_p, dict) else {})
+    p["name"] = PROFILE_DEFAULTS[fw]["name"]
+    p["health_url"] = norm_url(p.get("health_url"), "健康检查地址")
+    p["models_url"] = norm_url(p.get("models_url"), "模型列表地址")
+    p["api_key_file"] = str(p.get("api_key_file") or "").strip()
+    if p["api_key_file"] and re.search(r'["\x00-\x1f]', p["api_key_file"]):
+        raise ValueError("API Key 文件路径含非法字符")
+    p["selected"] = str(p.get("selected") or "").strip()[:500]
+    p["candidates"] = _norm_candidates(p.get("candidates"))
+    for k in ("cmd_start", "cmd_stop", "load_url"):
+        p[k] = str(p.get(k) or "").strip()
+    p["load_param"] = str(p.get("load_param") or "model").strip() or "model"
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_\-]{0,31}", p["load_param"]):
+        raise ValueError("加载接口参数名格式不正确")
+    if fw == "basalt":
+        p["switch_mode"] = "http"
+    else:
+        sm = str(p.get("switch_mode") or base["switch_mode"]).strip()
+        allowed_modes = ("http", "restart", "auto") if fw == "strata" else ("http", "restart")
+        if sm not in allowed_modes:
+            raise ValueError("切换方式必须是 %s 之一" % " / ".join(allowed_modes))
+        p["switch_mode"] = sm
+    t = p["timeouts"]
+    t["boot"] = norm_int(t.get("boot"), "开机超时", 10, 600)
+    t["model_start"] = norm_int(t.get("model_start"), "模型启动超时", 20, 900)
+    t["model_stop"] = norm_int(t.get("model_stop"), "模型停止超时", 5, 300)
+    return p
+
+
+def project_profile(cfg):
+    """把当前激活框架的档案投影到旧字段 model/commands/timeouts，复用原有状态与启停逻辑。"""
+    fw = cfg.get("active_framework") or "basalt"
+    if fw not in PROFILE_DEFAULTS:
+        fw = "basalt"
+    cfg["active_framework"] = fw
+    p = cfg["profiles"][fw]
+    cfg["model"] = {
+        "name": p["name"],
+        "health_url": p["health_url"],
+        "models_url": p["models_url"],
+        "api_key_file": p["api_key_file"],
+        "selected": p["selected"],
+        "candidates": list(p["candidates"]),
+        "switch_mode": p["switch_mode"],
+        "load_url": p["load_url"],
+        "load_param": p["load_param"],
+        "cmd_start": p["cmd_start"],
+        "cmd_stop": p["cmd_stop"],
+    }
+    cfg["commands"] = {
+        "start": p["cmd_start"],
+        "stop": p["cmd_stop"],
+        "shutdown": "shutdown /s /t 0",
+    }
+    cfg["timeouts"] = dict(p["timeouts"])
+    return cfg
+
+
+def normalize_config(raw, existing=None):
+    """规范化配置。支持旧版（model/commands/timeouts）与新版（profiles）两种输入。
+
+    - 若输入不含 profiles：视为修改当前激活框架的档案，其余框架档案从 existing（磁盘现配置）保留。
+    - 若输入含 profiles：保存所有档案。
+    """
+    raw = raw if isinstance(raw, dict) else {}
+    if existing is None:
+        # 仅在未显式传 existing 时读一次磁盘作为基准（首次初始化传 {} 避免递归）
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                existing = json.load(f)
+        except Exception:
+            existing = {}
+    existing = existing if isinstance(existing, dict) else {}
+
+    base_profiles = copy.deepcopy(PROFILE_DEFAULTS)
+    ex_profiles = existing.get("profiles") if isinstance(existing.get("profiles"), dict) else None
+    if ex_profiles:
+        for fw in FRAMEWORKS:
+            if isinstance(ex_profiles.get(fw), dict):
+                try:
+                    base_profiles[fw] = normalize_profile(fw, ex_profiles[fw])
+                except Exception:
+                    pass
+    else:
+        # 旧版扁平配置迁移到 basalt 档案
+        old_m = existing.get("model") if isinstance(existing.get("model"), dict) else {}
+        old_c = existing.get("commands") if isinstance(existing.get("commands"), dict) else {}
+        old_t = existing.get("timeouts") if isinstance(existing.get("timeouts"), dict) else {}
+        bp = base_profiles["basalt"]
+        for k in ("health_url", "models_url", "api_key_file", "selected"):
+            if k in old_m:
+                bp[k] = old_m[k]
+        if "name" in old_m and old_m["name"] and old_m["name"] != "Basalt":
+            # 旧版自定义 model.name 仅作显示用，不覆盖框架名
+            pass
+        if "start" in old_c:
+            bp["cmd_start"] = old_c["start"]
+        if "stop" in old_c:
+            bp["cmd_stop"] = old_c["stop"]
+        for k in ("boot", "model_start", "model_stop"):
+            if k in old_t:
+                bp["timeouts"][k] = old_t[k]
+        bp = normalize_profile("basalt", bp)
+        base_profiles["basalt"] = bp
+
+    ex_fw = existing.get("active_framework") or "basalt"
+    if ex_fw not in FRAMEWORKS:
+        ex_fw = "basalt"
+    fw = raw.get("active_framework") if raw.get("active_framework") in FRAMEWORKS else ex_fw
+
+    pc_src = raw.get("pc") if isinstance(raw.get("pc"), dict) else existing.get("pc")
+    ssh_src = raw.get("ssh") if isinstance(raw.get("ssh"), dict) else existing.get("ssh")
+    pc = deep_merge(DEFAULT_CONFIG["pc"], pc_src or {})
+    ssh = deep_merge(DEFAULT_CONFIG["ssh"], ssh_src or {})
     pc["mac"] = norm_mac(pc.get("mac"))
     pc["ip"] = norm_ipv4(pc.get("ip"), "电脑 IP")
     pc["broadcast"] = norm_ipv4(pc.get("broadcast"), "广播地址")
     pc["ssh_port"] = norm_int(pc.get("ssh_port"), "SSH 端口", 1, 65535)
 
-    ssh = cfg["ssh"]
     ssh["user"] = str(ssh.get("user") or "").strip()
     if ssh["user"]:
         if len(ssh["user"]) > 64:
@@ -174,23 +349,89 @@ def normalize_config(raw):
         if not re.fullmatch(r"[A-Za-z0-9_.\u0080-\uffff][A-Za-z0-9_.\- \u0080-\uffff]*", ssh["user"]):
             raise ValueError("SSH 用户名格式不正确（仅允许中英文、数字、点、下划线、连字符和内部空格）")
 
-    model = cfg["model"]
-    model["name"] = str(model.get("name") or "").strip()
-    model["health_url"] = norm_url(model.get("health_url"), "健康检查地址")
-    model["models_url"] = norm_url(model.get("models_url"), "模型列表地址")
-    model["api_key_file"] = str(model.get("api_key_file") or "").strip()
-    if model["api_key_file"] and re.search(r'["\x00-\x1f]', model["api_key_file"]):
-        raise ValueError("API Key 文件路径含非法字符")
-    model["selected"] = str(model.get("selected") or "").strip()[:200]
+    if isinstance(raw.get("profiles"), dict):
+        merged_profiles = {}
+        for f in FRAMEWORKS:
+            src = raw["profiles"].get(f)
+            if isinstance(src, dict):
+                merged_profiles[f] = normalize_profile(f, deep_merge(base_profiles[f], src))
+            else:
+                merged_profiles[f] = base_profiles[f]
+        # 同时兼容「读取 cfg 后直接改扁平 model/commands/timeouts 再保存」的调用习惯：
+        # 显式给出的扁平字段覆盖到当前激活框架档案上
+        cur_p = copy.deepcopy(merged_profiles[fw])
+        m_in = raw.get("model") if isinstance(raw.get("model"), dict) else {}
+        c_in = raw.get("commands") if isinstance(raw.get("commands"), dict) else {}
+        t_in = raw.get("timeouts") if isinstance(raw.get("timeouts"), dict) else {}
+        for k in ("health_url", "models_url", "api_key_file", "selected"):
+            if k in m_in:
+                cur_p[k] = m_in[k]
+        if "cmd_start" in m_in:
+            cur_p["cmd_start"] = m_in["cmd_start"]
+        if "cmd_stop" in m_in:
+            cur_p["cmd_stop"] = m_in["cmd_stop"]
+        for pk in ("candidates", "load_url", "load_param", "switch_mode"):
+            if pk in m_in:
+                cur_p[pk] = m_in[pk]
+        if "start" in c_in:
+            cur_p["cmd_start"] = c_in["start"]
+        if "stop" in c_in:
+            cur_p["cmd_stop"] = c_in["stop"]
+        for k in ("boot", "model_start", "model_stop"):
+            if k in t_in:
+                cur_p["timeouts"][k] = t_in[k]
+        merged_profiles[fw] = normalize_profile(fw, cur_p)
+    else:
+        merged_profiles = base_profiles
+        # 兼容扁平字段写入：更新激活框架档案（未提供的字段保留原值）
+        cur_p = copy.deepcopy(merged_profiles[fw])
+        m_in = raw.get("model") if isinstance(raw.get("model"), dict) else {}
+        c_in = raw.get("commands") if isinstance(raw.get("commands"), dict) else {}
+        t_in = raw.get("timeouts") if isinstance(raw.get("timeouts"), dict) else {}
+        for k in ("health_url", "models_url", "api_key_file", "selected"):
+            if k in m_in:
+                cur_p[k] = m_in[k]
+        if "cmd_start" in m_in:
+            cur_p["cmd_start"] = m_in["cmd_start"]
+        if "cmd_stop" in m_in:
+            cur_p["cmd_stop"] = m_in["cmd_stop"]
+        if "candidates" in m_in:
+            cur_p["candidates"] = m_in["candidates"]
+        for pk, ck in (("load_url", "load_url"), ("load_param", "load_param"), ("switch_mode", "switch_mode")):
+            if pk in m_in:
+                cur_p[pk] = m_in[pk]
+        if "start" in c_in:
+            cur_p["cmd_start"] = c_in["start"]
+        if "stop" in c_in:
+            cur_p["cmd_stop"] = c_in["stop"]
+        for k in ("boot", "model_start", "model_stop"):
+            if k in t_in:
+                cur_p["timeouts"][k] = t_in[k]
+        merged_profiles[fw] = normalize_profile(fw, cur_p)
 
-    cmds = cfg["commands"]
-    for k in ("start", "stop", "shutdown"):
-        cmds[k] = str(cmds.get(k) or "").strip()
+    cfg = {
+        "active_framework": fw,
+        "pc": pc,
+        "ssh": ssh,
+        "profiles": merged_profiles,
+    }
+    return project_profile(cfg)
 
-    t = cfg["timeouts"]
-    t["boot"] = norm_int(t.get("boot"), "开机超时", 10, 600)
-    t["model_start"] = norm_int(t.get("model_start"), "模型启动超时", 20, 900)
-    t["model_stop"] = norm_int(t.get("model_stop"), "模型停止超时", 5, 300)
+
+def _persist_config(cfg):
+    stored = {
+        "active_framework": cfg["active_framework"],
+        "pc": cfg["pc"],
+        "ssh": cfg["ssh"],
+        "profiles": cfg["profiles"],
+    }
+    with CONFIG_LOCK:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = CONFIG_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(stored, f, ensure_ascii=False, indent=2)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, CONFIG_PATH)
     return cfg
 
 
@@ -201,24 +442,15 @@ def load_config():
                 raw = json.load(f)
         except Exception:
             raw = {}
-        try:
-            cfg = normalize_config(raw)
-        except Exception:
-            # 配置损坏时回落到默认值，避免整个面板不可用
-            cfg = copy.deepcopy(DEFAULT_CONFIG)
-    return cfg
+    try:
+        return normalize_config(raw, existing=raw)
+    except Exception:
+        return normalize_config({}, existing={})
 
 
 def save_config(raw):
     cfg = normalize_config(raw)
-    with CONFIG_LOCK:
-        os.makedirs(DATA_DIR, exist_ok=True)
-        tmp = CONFIG_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(cfg, f, ensure_ascii=False, indent=2)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, CONFIG_PATH)
-    return cfg
+    return _persist_config(cfg)
 
 
 # ───────────────────────────── 密钥 ─────────────────────────────
@@ -412,15 +644,28 @@ def probe_model(cfg):
             return result("stopped", False, None, "")
         if pct is not None:
             return result("loading", False, pct, "")
-        # /health 没给出 loaded 字段时，退回 /v1/models
+        # /health 没给出 loaded 字段时（llama.cpp 的 /health 只返回 {"status":"ok"}），退回 /v1/models
         mres = fetch_models(cfg, timeout=1.2)
-        models = mres.get("models") or []
-        if mres.get("ok"):
-            loaded_ids = [m["id"] for m in models if str(m.get("status") or "").lower() in ("loaded", "running", "ready")]
-            if loaded_ids:
-                return result("ready", True, 100,
-                              "models: " + ", ".join(str(x) for x in loaded_ids),
-                              loaded_model or (loaded_ids[0] if len(loaded_ids) == 1 else None))
+        raw_models = mres.get("models") or []
+        if mres.get("ok") and not mres.get("cached") or (mres.get("ok") and raw_models):
+            # 只看非手填候选的接口模型（status 为空且非 from_candidate 表示接口直接返回，如 llama.cpp）
+            api_models = [m for m in raw_models if not m.get("from_candidate")]
+            if api_models:
+                loaded_ids = []
+                for m in api_models:
+                    st = str(m.get("status") or "").lower()
+                    if not st or st in ("loaded", "running", "ready"):
+                        loaded_ids.append(m["id"])
+                if loaded_ids:
+                    return result("ready", True, 100,
+                                  "models: " + ", ".join(str(x) for x in loaded_ids[:3]),
+                                  loaded_model or (loaded_ids[0] if len(loaded_ids) == 1 else None))
+        # llama.cpp 单模型进程若 health_url 配在 /v1/models 而返回非标准内容时兜底
+        if mres.get("ok") and cfg.get("active_framework") != "basalt" and m.get("status") is not None:
+            pass
+        if mres.get("ok") and any((not x.get("from_candidate")) for x in raw_models):
+            first_api = [x["id"] for x in raw_models if not x.get("from_candidate")][0]
+            return result("ready", True, 100, "", loaded_model or first_api)
         return result("unknown", False, pct, "")
 
     return result("unknown", False, pct, "HTTP %s" % code)
@@ -479,14 +724,19 @@ def _remote_text(cfg, path):
 
 
 def _key_file_from_process(cfg):
+    proc_name = "llama-server" if cfg.get("active_framework") == "llamacpp" else "basalt"
     ps = ("powershell -NoProfile -Command \"(Get-CimInstance Win32_Process | "
-          "Where-Object { $_.Name -eq 'basalt.exe' -and $_.CommandLine -match '--api-key-file' } | "
+          "Where-Object { $_.Name -eq '" + proc_name + ".exe' -and $_.CommandLine -match '--api-key' } | "
           "Select-Object -First 1).CommandLine\"")
     rc, out, err = ssh_run(cfg, ps, 12)
     if rc != 0 or not out:
         return ""
-    m = re.search(r'--api-key-file\s+"?([^"\s]+)"?', out)
-    return m.group(1) if m else ""
+    m = re.search(r'--api-key(?:-file)?\s+"?([^"\s]+)"?', out)
+    val = m.group(1) if m else ""
+    # 仅当像文件路径（含盘符或斜杠）时才当作 key 文件读取
+    if val and ("\\" in val or "/" in val or ":" in val):
+        return val
+    return ""
 
 
 def ensure_api_key(cfg, force=False):
@@ -535,45 +785,89 @@ def parse_models(data):
     return out
 
 
-def load_models_cache():
+def load_models_cache(fw):
     try:
         with open(MODELS_CACHE_PATH, "r", encoding="utf-8") as f:
             data = json.load(f)
-        if isinstance(data, dict) and isinstance(data.get("models"), list):
-            return data
+        if isinstance(data, dict):
+            # 新版按框架隔离缓存；旧版扁平 {ts, models} 仅视作 basalt 缓存
+            if isinstance(data.get("frameworks"), dict):
+                item = data["frameworks"].get(fw)
+                if isinstance(item, dict) and isinstance(item.get("models"), list):
+                    return item
+            elif fw == "basalt" and isinstance(data.get("models"), list):
+                return data
     except Exception:
         pass
     return {"ts": 0, "models": []}
 
 
-def save_models_cache(models):
+def save_models_cache(*args):
+    if len(args) == 1:
+        fw, models = "basalt", args[0]
+    else:
+        fw, models = args[0], args[1]
     now = time.time()
-    sig = json.dumps(models, ensure_ascii=False, sort_keys=True)
+    sig = fw + ":" + json.dumps(models, ensure_ascii=False, sort_keys=True)
     with KEY_LOCK:
         if MODELS_LAST_SAVE["sig"] == sig and now - MODELS_LAST_SAVE["ts"] < 15:
             return
         MODELS_LAST_SAVE.update(ts=now, sig=sig)
     try:
+        all_data = {"version": 2, "frameworks": {}}
+        try:
+            with open(MODELS_CACHE_PATH, "r", encoding="utf-8") as f:
+                old = json.load(f)
+            if isinstance(old, dict) and isinstance(old.get("frameworks"), dict):
+                all_data["frameworks"] = old["frameworks"]
+            elif isinstance(old, dict) and isinstance(old.get("models"), list):
+                all_data["frameworks"]["basalt"] = {"ts": old.get("ts", now), "models": old["models"]}
+        except Exception:
+            pass
+        all_data["frameworks"][fw] = {"ts": now, "models": models}
         tmp = MODELS_CACHE_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"ts": now, "models": models}, f, ensure_ascii=False)
+            json.dump(all_data, f, ensure_ascii=False)
         os.chmod(tmp, 0o600)
         os.replace(tmp, MODELS_CACHE_PATH)
-        try:
-            os.chmod(MODELS_CACHE_PATH, 0o600)
-        except OSError:
-            pass
     except Exception:
         pass
 
 
+def _merge_candidates(models, candidates, selected=""):
+    """把接口抓到的模型与手填候选模型合并去重，并标记来源。"""
+    out = []
+    seen = set()
+    for m in models or []:
+        mid = m.get("id") or ""
+        if not mid or mid in seen:
+            continue
+        seen.add(mid)
+        item = dict(m)
+        item["from_candidate"] = False
+        out.append(item)
+    for c in candidates or []:
+        if c and c not in seen:
+            seen.add(c)
+            out.append({"id": c, "status": "", "asleep": False, "context": None,
+                        "from_candidate": True})
+    if selected and selected not in seen:
+        out.append({"id": selected, "status": "", "asleep": False, "context": None,
+                    "from_candidate": True})
+    return out
+
+
 def fetch_models(cfg, timeout=1.5):
-    """抓取 Basalt 的模型列表；失败时回退到上次缓存。"""
+    """抓取当前框架模型列表；候选模型合并进列表；失败时回退该框架上次缓存。"""
+    fw = cfg.get("active_framework") or "basalt"
+    candidates = cfg["model"].get("candidates") or []
+    selected = cfg["model"].get("selected") or ""
     url = cfg["model"]["models_url"]
     if not url:
-        cached = load_models_cache()
-        return {"ok": False, "models": cached.get("models", []), "cached": True,
-                "cache_ts": cached.get("ts"), "error": "未配置模型列表地址"}
+        cached = load_models_cache(fw)
+        merged = _merge_candidates(cached.get("models", []), candidates, selected)
+        return {"ok": bool(merged), "models": merged, "cached": bool(cached.get("models")),
+                "cache_ts": cached.get("ts"), "error": "" if merged else "未配置模型列表地址（可先在设置里填写候选模型）"}
     code, body, err = http_request(url, timeout=timeout)
     if code == 401:
         key = ensure_api_key(cfg)
@@ -589,32 +883,42 @@ def fetch_models(cfg, timeout=1.5):
         except Exception:
             data = None
         models = parse_models(data)
-        save_models_cache(models)
-        return {"ok": True, "models": models, "cached": False, "cache_ts": None, "error": ""}
-    cached = load_models_cache()
+        save_models_cache(fw, models)
+        merged = _merge_candidates(models, candidates, selected)
+        return {"ok": True, "models": merged, "cached": False, "cache_ts": None, "error": ""}
+    cached = load_models_cache(fw)
     if code is None:
         msg = "模型服务未运行或不可达"
     elif code == 401:
-        msg = "读取模型列表需要 API Key：请在设置里填 API Key 文件的路径（例如 你的模型服务目录\\xxx.apikey）"
+        msg = "读取模型列表需要 API Key：请在设置里填 API Key 文件的路径"
     else:
         msg = "读取模型列表失败（HTTP %s）" % code
-    return {"ok": False, "models": cached.get("models", []), "cached": True,
-            "cache_ts": cached.get("ts"), "error": msg}
+    merged = _merge_candidates(cached.get("models", []), candidates, selected)
+    return {"ok": bool(merged), "models": merged, "cached": bool(cached.get("models")),
+            "cache_ts": cached.get("ts"), "error": msg if not merged else ""}
 
 
 def post_load(cfg, model_name):
-    """请求 Basalt 加载指定模型（POST /v1/load）。返回 (ok, message)。"""
+    """请求模型服务通过 HTTP 加载指定模型。默认 POST /v1/load，可在档案中配置路径和参数名。"""
+    mcfg = cfg["model"]
     base = api_base(cfg)
-    if not base:
+    load_url = (mcfg.get("load_url") or "").strip()
+    if not load_url and not base:
         return False, "未配置模型列表地址，无法请求加载模型"
-    url = base + "/v1/load"
+    if load_url.lower().startswith(("http://", "https://")):
+        url = load_url
+    elif load_url:
+        url = (base or "").rstrip("/") + "/" + load_url.lstrip("/")
+    else:
+        url = (base or "").rstrip("/") + "/v1/load"
+    param = mcfg.get("load_param") or "model"
+    payload = {param: model_name}
     key = ensure_api_key(cfg)
-    # Basalt 的 /v1/load 会同步等待模型权重加载完成才返回（实测 20~35 秒），
-    # 给 40 秒超时，尽量避免每次都因 10 秒超时而提前断开。
-    code, body, err = http_request(url, method="POST", payload={"model": model_name}, token=key, timeout=40)
+    # Basalt 的加载接口会同步等待模型权重加载完成才返回（实测 20~35 秒），给 40 秒超时
+    code, body, err = http_request(url, method="POST", payload=payload, token=key, timeout=40)
     if code == 401:
         key = ensure_api_key(cfg, force=True)
-        code, body, err = http_request(url, method="POST", payload={"model": model_name}, token=key, timeout=40)
+        code, body, err = http_request(url, method="POST", payload=payload, token=key, timeout=40)
     if code is None:
         # 连接中断/超时：请求可能已经在加载中
         return True, "加载请求已发出（等待响应时超时，继续轮询）"
@@ -812,6 +1116,8 @@ def compute_status():
         "models_error": models_res.get("error") or "",
         "models_cached": bool(models_res.get("cached")),
         "selected_model": cfg["model"].get("selected") or "",
+        "active_framework": cfg.get("active_framework") or "basalt",
+        "switch_mode": cfg["model"].get("switch_mode") or "http",
         "busy": busy,
         "progress": progress,
         "last": last,
@@ -954,6 +1260,129 @@ def promote_basalt_default_model(cfg, target):
     return True, ""
 
 
+def render_start_command(cfg, target):
+    """根据启动命令模板渲染本次要执行的命令。
+
+    - 支持 {{model}} 占位符；
+    - 未写 {{model}} 但用户填了带 -m / --model 参数的原始启动命令时，
+      若 target 非空，自动将原 -m/--model 参数替换为所选模型（方便 llama.cpp / Strata 直接粘贴命令）。
+    """
+    raw_cmd = (cfg["model"].get("cmd_start") or cfg["commands"].get("start") or "").strip()
+    target = (target or "").strip()
+    if "{{model}}" in raw_cmd:
+        # 若占位符未加引号，避免空格路径把参数拆断
+        if '"' not in target:
+            safe_t = target
+        else:
+            safe_t = target
+        if target and (" " in target or "\t" in target):
+            safe_t = '"' + target.replace('"', "") + '"'
+        return raw_cmd.replace("{{model}}", safe_t if target else '""')
+    if target and cfg.get("active_framework") in ("llamacpp", "strata", "custom"):
+        # 匹配 -m xxx / --model xxx / --model=xxx（不在引号外乱改其他参数）
+        replaced = re.sub(
+            r'((?:^|\s)(?:--model|-m)(?:\s+|=\s*))("[^"]*"|\'[^\']*\'|\S+)',
+            lambda m: m.group(1) + '"' + target.replace('"', "") + '"',
+            raw_cmd,
+            count=1,
+        )
+        return replaced
+    return raw_cmd
+
+
+def _effective_switch_mode(cfg):
+    """返回本次实际采用的切换方式：http 或 restart。"""
+    sm = cfg["model"].get("switch_mode") or "http"
+    fw = cfg.get("active_framework") or "basalt"
+    if fw == "basalt":
+        return "http"
+    if sm == "http":
+        return "http"
+    if sm == "auto":
+        # Strata 的 auto：配置了 HTTP 加载地址或 models_url 可推导 load 接口时优先 HTTP，否则重启换模型
+        return "http" if (cfg["model"].get("load_url") or "").strip() else "restart"
+    return "restart"
+
+
+def _run_service_start_cmd(cfg, target):
+    """通过 SSH 执行带模型参数的启动命令。"""
+    cmd = render_start_command(cfg, target)
+    if not cmd:
+        return False, "未配置启动命令，请在「框架与设置」里填写该框架的启动命令（可用 {{model}} 占位模型）"
+    rc, out, err = ssh_run(cfg, cmd, 25)
+    if rc == 124:
+        return False, "启动命令 25 秒未返回。请用后台/计划任务等分离方式启动，不要在前台阻塞 SSH。"
+    if rc != 0:
+        return False, "启动命令失败（rc=%s）：%s" % (rc, (err or out or "无输出")[:500])
+    return True, ""
+
+
+def _wait_service_port(cfg, budget=None):
+    early_budget = budget or max(45, min(180, int(cfg["timeouts"]["model_start"]) // 2))
+    t0 = time.time()
+    while time.time() - t0 < early_budget:
+        st_m = probe_model(cfg)
+        if st_m["state"] in ("ready", "loading", "stopped", "unknown"):
+            return True
+        time.sleep(1.5)
+    return False
+
+
+def _restart_with_model(cfg, target):
+    """重启服务切换模型：停止当前服务 -> 带目标模型参数重新启动 -> 等待目标模型就绪。"""
+    ok_s, msg_s = _do_stop_model(cfg)
+    if not ok_s:
+        return False, "切换模型时停止旧模型服务失败：" + msg_s
+    set_progress("正在以所选模型重新启动服务…")
+    ok_r, msg_r = _run_service_start_cmd(cfg, target)
+    if not ok_r:
+        return False, msg_r
+    set_progress("服务重启命令已执行，等待模型接口…")
+    if not _wait_service_port(cfg):
+        return False, "重启命令已执行，但未在限定时间内检测到模型服务接口（%s）。" % cfg["model"]["health_url"]
+    return _wait_target_ready(cfg, target, "重启")
+
+
+def _http_switch_and_wait(cfg, target, label="热切换"):
+    """通过 HTTP 加载接口切换并等待目标就绪。"""
+    set_progress("正在请求加载模型：%s…" % target)
+    ok_load, lmsg = post_load(cfg, target)
+    if not ok_load:
+        if label == "重启" and _effective_switch_mode(cfg) == "restart":
+            return False, "加载所选模型失败：" + lmsg
+        return False, "切换模型请求失败：%s（若该框架不支持热切换，可在设置中把切换方式改为「重启服务换模型」）" % lmsg
+    return _wait_target_ready(cfg, target, label)
+
+
+def _wait_target_ready(cfg, target, mode_label):
+    set_progress("等待模型加载完成…")
+    deadline = time.time() + max(120, int(cfg["timeouts"]["model_start"]))
+    confirmed = 0
+    while time.time() < deadline:
+        m = probe_model(cfg)
+        if m["state"] == "ready" and (not target or m.get("loaded_model") == target):
+            confirmed += 1
+            if confirmed >= 2 or mode_label == "启动" and not target:
+                suffix = ("（%s）" % target) if target else ""
+                if mode_label == "热切换":
+                    return True, "已实时切换为模型%s" % suffix
+                if mode_label == "重启":
+                    return True, "已重启服务并切换为模型%s" % suffix
+                return True, "模型已就绪" + suffix
+        else:
+            confirmed = 0
+        if m["state"] == "loading":
+            pct = m.get("percent")
+            set_progress("模型加载中…" + (" %s%%" % pct if pct is not None else ""))
+        elif m["state"] == "unreachable" and time.time() < deadline - 5:
+            # 刚启动/重启时进程仍在拉起，前段允许端口未就绪；超过服务已起来后的中断才判失败
+            pass
+        time.sleep(1.5)
+    if target:
+        return False, "超时：模型 %s 未在限定时间内就绪" % target
+    return False, "超时：模型服务未在限定时间内就绪"
+
+
 def _do_start_model(cfg):
     if not cfg["model"]["health_url"] or not cfg["model"]["models_url"]:
         return False, "未配置模型健康检查地址 / 模型列表地址，请先在设置里填写"
@@ -965,41 +1394,32 @@ def _do_start_model(cfg):
     if model["state"] == "ready" and (not target or model.get("loaded_model") == target):
         return True, "模型已就绪（无需重复启动）" + (("，当前模型 " + target) if target else "")
 
+    is_basalt = (cfg.get("active_framework") == "basalt")
     if model["state"] not in ("ready", "loading"):
-        cmd = (cfg["commands"]["start"] or "").strip()
-        if not cmd:
-            return False, "未配置启动命令"
-        # 若指定了目标模型，冷启动前将其提升为 basalt_config.json 的 models[0]，
-        # 避免 Basalt 自带启动预加载先拉起配置第一个模型、随后又把目标模型切走。
-        if target:
+        # 冷启动：仅 Basalt 需要把目标模型提升到 basalt_config.json 首位
+        if is_basalt and target:
             set_progress("正在同步默认模型配置…")
             ok_cfg, cfg_msg = promote_basalt_default_model(cfg, target)
             if not ok_cfg:
                 return False, cfg_msg
+        start_cmd = render_start_command(cfg, target)
+        if not start_cmd:
+            return False, "未配置启动命令，请在「框架与设置」里填写"
         set_progress("正在通过 SSH 启动模型服务…")
-        rc, out, err = ssh_run(cfg, cmd, 25)
-        if rc == 124:
-            return False, "启动命令 25 秒未返回。请用分离方式启动（计划任务），不要在前台阻塞 SSH。"
-        if rc != 0:
-            return False, "启动命令失败（rc=%s）：%s" % (rc, (err or out or "无输出")[:500])
+        ok_r, msg_r = _run_service_start_cmd(cfg, target)
+        if not ok_r:
+            return False, msg_r
         set_progress("启动命令已执行，等待模型服务接口…")
-        # 早期服务就绪预算：取 model_start 超时的一半，夹在 45～180 秒之间（不再写死 45 秒）
         early_budget = max(45, min(180, int(cfg["timeouts"]["model_start"]) // 2))
-        t0 = time.time()
-        port_up = False
-        while time.time() - t0 < early_budget:
-            st_m = probe_model(cfg)
-            if st_m["state"] in ("ready", "loading", "stopped", "unknown"):
-                port_up = True
-                break
-            time.sleep(1.5)
-        if not port_up:
+        if not _wait_service_port(cfg, early_budget):
             return False, "启动命令已执行，但 %d 秒内未检测到模型服务接口（%s）。请检查启动脚本、模型服务路径与日志。" % (early_budget, cfg["model"]["health_url"])
     else:
         set_progress("模型服务正在加载…")
 
-    # 每次启动都抓一次最新的模型列表，校验用户选定的模型是否存在
+    # 服务已运行（或刚拉起）但加载的不是目标模型：按当前框架切换策略处理
     if target:
+        mode = _effective_switch_mode(cfg)
+        # 若启动命令里已经明确带 {{model}} 且冷启动时传的就是 target，服务起来后一般已是目标模型
         set_progress("正在读取模型列表…")
         res = fetch_models(cfg, timeout=2.0)
         ids = [x["id"] for x in res.get("models", [])] if res.get("ok") else []
@@ -1007,26 +1427,16 @@ def _do_start_model(cfg):
             return False, "所选模型 %s 不在模型服务的列表里（当前可用：%s）。请刷新后重新选择。" % (target, "、".join(ids))
         m = probe_model(cfg)
         if not (m.get("state") == "ready" and m.get("loaded_model") == target):
-            set_progress("正在切换到所选模型：%s…" % target)
-            ok_load, lmsg = post_load(cfg, target)
-            if not ok_load:
-                return False, "加载所选模型失败：%s" % lmsg
+            if mode == "http" and "{{model}}" not in (cfg["model"].get("cmd_start") or ""):
+                set_progress("正在切换到所选模型：%s…" % target)
+                return _http_switch_and_wait(cfg, target, label="启动")
+            if mode == "http" and is_basalt:
+                set_progress("正在切换到所选模型：%s…" % target)
+                return _http_switch_and_wait(cfg, target, label="启动")
+            return _restart_with_model(cfg, target)
 
     set_progress("等待模型加载完成…")
-    deadline = time.time() + int(cfg["timeouts"]["model_start"])
-    while time.time() < deadline:
-        m = probe_model(cfg)
-        if m["state"] == "ready" and (not target or m.get("loaded_model") == target):
-            return True, "模型已就绪" + ("（%s）" % target if target else "")
-        if m["state"] == "loading":
-            pct = m.get("percent")
-            set_progress("模型加载中…" + (" %s%%" % pct if pct is not None else ""))
-        elif m["state"] == "unreachable":
-            return False, "模型服务启动后又退出了，请查看模型服务日志"
-        time.sleep(1.5)
-    if target:
-        return False, "超时：模型 %s 未在 %d 秒内就绪" % (target, int(cfg["timeouts"]["model_start"]))
-    return False, "超时：模型服务未在 %d 秒内就绪" % int(cfg["timeouts"]["model_start"])
+    return _wait_target_ready(cfg, target, "启动")
 
 
 def _do_stop_model(cfg):
@@ -1057,7 +1467,7 @@ def _do_stop_model(cfg):
 
 
 def _do_switch_model(cfg):
-    """在模型服务已运行的情况下，直接实时切换到当前 selected 模型（不重启电脑/服务）。"""
+    """在模型服务已运行的情况下切换到当前 selected 模型（热切换或重启服务换模型，不关机）。"""
     target = (cfg["model"].get("selected") or "").strip()
     if not target:
         return False, "请先在上方下拉框选择一个具体模型，再点击「现在切换模型」"
@@ -1065,7 +1475,7 @@ def _do_switch_model(cfg):
     if model["state"] == "unreachable":
         if not probe_pc_online(cfg)["any"]:
             return False, "电脑当前离线。请先用「一键启动」或「开机」打开电源"
-        return False, "模型服务未在运行。「现在切换模型」用于服务运行中实时切换；冷启动请直接点「启动模型」"
+        return False, "模型服务未在运行。请直接点「启动模型」，会自动启动并加载所选模型"
     res = fetch_models(cfg, timeout=3.0)
     ids = [x["id"] for x in res.get("models", [])] if res.get("ok") else []
     if res.get("ok") and ids and target not in ids:
@@ -1073,30 +1483,10 @@ def _do_switch_model(cfg):
     if model["state"] == "ready" and model.get("loaded_model") == target:
         return True, "当前运行的已是所选模型（%s），无需切换" % target
 
-    set_progress("正在请求加载模型：%s…" % target)
-    ok_load, lmsg = post_load(cfg, target)
-    if not ok_load:
-        return False, "切换模型请求失败：%s" % lmsg
-
-    set_progress("正在加载并切换模型：%s…" % target)
-    deadline = time.time() + max(120, int(cfg["timeouts"]["model_start"]))
-    confirmed = 0
-    while time.time() < deadline:
-        m = probe_model(cfg)
-        if m["state"] == "ready" and m.get("loaded_model") == target:
-            confirmed += 1
-            # 连续两次探测一致才确认，避免把切换中间态误判为完成
-            if confirmed >= 2:
-                return True, "已实时切换为模型（%s），未重启模型服务" % target
-        else:
-            confirmed = 0
-        if m["state"] == "loading":
-            pct = m.get("percent")
-            set_progress("模型加载中…" + (" %s%%" % pct if pct is not None else "") + "（目标 %s）" % target)
-        elif m["state"] == "unreachable":
-            return False, "切换过程中模型服务失去响应，请查看 PC 端模型服务状态"
-        time.sleep(1.5)
-    return False, "切换超时：目标模型 %s 未在限定时间内就绪" % target
+    mode = _effective_switch_mode(cfg)
+    if mode == "http":
+        return _http_switch_and_wait(cfg, target, label="热切换")
+    return _restart_with_model(cfg, target)
 
 
 def _do_start_all(cfg):
@@ -1368,9 +1758,15 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if route == "/api/models":
+            fw = (self.headers.get("X-Framework") or "").strip()
             cfg = load_config()
+            if fw in FRAMEWORKS and fw != cfg["active_framework"]:
+                # 仅当显式请求某个框架的列表时用于预览，不切换激活框架
+                cfg["active_framework"] = fw
+                cfg = project_profile(cfg)
             res = fetch_models(cfg, timeout=2.0)
             res["selected"] = cfg["model"].get("selected") or ""
+            res["framework"] = cfg.get("active_framework")
             self._json(res)
             return
 
@@ -1443,41 +1839,42 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True, "action": action}, 202)
             return
 
+        if route == "/api/framework/select":
+            fw = str(body.get("framework") or "").strip()
+            if fw not in FRAMEWORKS:
+                self._json({"ok": False, "error": "未知的推理框架"}, 400)
+                return
+            cur = load_config()
+            cur["active_framework"] = fw
+            saved = _persist_config(cur)
+            self._json({"ok": True, "active_framework": saved["active_framework"], "config": saved})
+            return
+
         if route == "/api/model/select":
-            target = str(body.get("model") or "").strip()[:200]
+            target = str(body.get("model") or "").strip()[:500]
             cfg = load_config()
             if target:
-                if not cfg["model"]["models_url"]:
-                    self._json({"ok": False, "error": "请先配置模型列表地址后再指定模型（或选「自动」）"}, 400)
-                    return
-                res = fetch_models(cfg, timeout=2.0)
-                if not res.get("ok"):
-                    self._json({"ok": False, "error": "暂时无法读取模型服务列表（%s），请稍后再试或选「自动」。" % (res.get("error") or "连接失败")}, 409)
-                    return
-                ids = [x["id"] for x in res.get("models", [])]
-                if target not in ids:
-                    self._json({"ok": False, "error": "模型 %s 不在模型服务列表里（可用：%s）" % (target, "、".join(ids))}, 400)
-                    return
+                # 候选列表（含手填候选）里能匹配就直接允许；否则要求接口可达且列表包含
+                cand = set(cfg["model"].get("candidates") or [])
+                if target not in cand:
+                    res = fetch_models(cfg, timeout=2.5)
+                    ids = [x["id"] for x in res.get("models", [])]
+                    if target not in ids:
+                        msg = res.get("error") or ("模型 %s 不在模型列表或候选模型里" % target)
+                        self._json({"ok": False, "error": "无法选用该模型：%s" % msg}, 400 if ids else 409)
+                        return
             cfg["model"]["selected"] = target
             try:
-                save_config(cfg)
+                saved = _persist_config(cfg)
             except Exception as exc:
                 self._json({"ok": False, "error": "保存失败：%s" % exc}, 500)
                 return
-            self._json({"ok": True, "selected": target})
+            self._json({"ok": True, "selected": target, "framework": saved["active_framework"]})
             return
 
         if route == "/api/config":
-            # 兼容未携带 model.selected 的旧版请求体：未显式提供时保留当前已选模型，避免被清空
-            merged_body = copy.deepcopy(body)
-            if not isinstance(merged_body.get("model"), dict) or "selected" not in merged_body.get("model", {}):
-                cur = load_config()
-                mb = merged_body.get("model") if isinstance(merged_body.get("model"), dict) else {}
-                mb = dict(mb)
-                mb["selected"] = cur["model"].get("selected") or ""
-                merged_body["model"] = mb
             try:
-                saved = save_config(merged_body)
+                saved = save_config(body)
             except ValueError as exc:
                 self._json({"ok": False, "error": str(exc)}, 400)
                 return
@@ -1552,13 +1949,15 @@ class Handler(BaseHTTPRequestHandler):
                             continue
                         cmdline = str(b.get("cmd") or "")
                         mk = re.search(r'--api-key-file\s+"?([^"\s]+)"?', cmdline)
-                        if mk and mk.group(1):
+                        if mk and mk.group(1) and cfg.get("active_framework") == "basalt":
+                            fw = cfg["active_framework"]
+                            cfg["profiles"][fw]["api_key_file"] = mk.group(1)
                             cfg["model"]["api_key_file"] = mk.group(1)
                             changed = True
                             break
                 if changed:
                     try:
-                        save_config(cfg)
+                        _persist_config(cfg)
                     except Exception:
                         pass
                 result["auto_filled"] = changed

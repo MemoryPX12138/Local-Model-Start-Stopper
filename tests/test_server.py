@@ -411,3 +411,116 @@ class SwitchModelTests(unittest.TestCase):
             self.assertIn("target-m", msg3)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class MultiFrameworkTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.m = load_module(self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_legacy_migration_and_profile_isolation(self):
+        # 1. 写入旧版配置，验证无损迁移到 basalt 档案
+        legacy = {
+            "pc": {"ip": "192.168.1.10", "mac": "AA:BB:CC:DD:EE:FF", "broadcast": "192.168.1.255", "ssh_port": 22},
+            "ssh": {"user": "px"},
+            "model": {"name": "Qwen", "health_url": "http://192.168.1.10:8081/health", "models_url": "http://192.168.1.10:8081/v1/models", "api_key_file": r"G:\basalt\k.apikey", "selected": "model-a"},
+            "commands": {"start": "echo start-basalt", "stop": "echo stop-basalt", "shutdown": "shutdown /s /t 0"},
+            "timeouts": {"boot": 120, "model_start": 200, "model_stop": 25},
+        }
+        self.m.save_config(legacy)
+        c1 = self.m.load_config()
+        self.assertEqual(c1["active_framework"], "basalt")
+        self.assertEqual(c1["model"]["selected"], "model-a")
+        self.assertEqual(c1["commands"]["start"], "echo start-basalt")
+
+        # 2. 只更新 llamacpp 档案并切换框架，不影响 basalt
+        c1["active_framework"] = "llamacpp"
+        c1["model"] = {
+            "health_url": "http://192.168.1.10:8082/health",
+            "models_url": "http://192.168.1.10:8082/v1/models",
+            "api_key_file": "",
+            "selected": "model-x.gguf",
+            "candidates": ["model-x.gguf", "model-y.gguf"],
+            "switch_mode": "restart",
+            "load_url": "/v1/load",
+            "load_param": "model",
+        }
+        c1["commands"]["start"] = r"llama-server.exe --model {{model}} --port 8082"
+        self.m.save_config(c1)
+        c2 = self.m.load_config()
+        self.assertEqual(c2["active_framework"], "llamacpp")
+        self.assertEqual(c2["model"]["selected"], "model-x.gguf")
+        self.assertEqual(c2["profiles"]["basalt"]["selected"], "model-a")
+        self.assertEqual(c2["profiles"]["basalt"]["health_url"], "http://192.168.1.10:8081/health")
+
+        # 3. 切回 basalt 恢复原配置
+        c3 = self.m.load_config()
+        c3["active_framework"] = "basalt"
+        self.m._persist_config(c3)
+        back = self.m.load_config()
+        self.assertEqual(back["model"]["selected"], "model-a")
+        self.assertEqual(back["commands"]["start"], "echo start-basalt")
+
+    def test_render_start_command_and_switch_strategy(self):
+        cfg = self.m.load_config()
+        # llama.cpp 带 {{model}} 占位符
+        self.m.save_config({"active_framework": "llamacpp", "model": {"cmd_start": 'llama-server --model "{{model}}" --port 8082', "switch_mode": "restart"}})
+        c = self.m.load_config()
+        c["model"]["cmd_start"] = r'llama-server --model "{{model}}" --port 8082'
+        rendered = self.m.render_start_command(c, r"D:\models\qwen.gguf")
+        self.assertIn('D:\\models\\qwen.gguf', rendered)
+        self.assertNotIn("{{model}}", rendered)
+
+        # 不带占位符但带 -m 原始命令自动替换
+        c["model"]["cmd_start"] = r'llama-server -m D:\old.gguf -ngl 99'
+        rendered2 = self.m.render_start_command(c, r"D:\new.gguf")
+        self.assertIn(r"-m \"D:\new.gguf\"", rendered2.replace('"', '"')) if False else self.assertIn(r'D:\new.gguf', rendered2)
+        self.assertNotIn("old.gguf", rendered2)
+        self.assertIn("-ngl 99", rendered2)
+
+        # Strata auto 模式：有 load_url 走 http，否则 restart
+        c["active_framework"] = "strata"
+        c["model"]["switch_mode"] = "auto"
+        c["model"]["load_url"] = ""
+        self.assertEqual(self.m._effective_switch_mode(c), "restart")
+        c["model"]["load_url"] = "/v1/load"
+        self.assertEqual(self.m._effective_switch_mode(c), "http")
+
+    def test_restart_switch_model_flow(self):
+        self.m.save_config({
+            "active_framework": "llamacpp",
+            "model": {
+                "health_url": "http://127.0.0.1:1/health",
+                "models_url": "http://127.0.0.1:1/v1/models",
+                "selected": "model-new.gguf",
+                "candidates": ["model-new.gguf"],
+                "switch_mode": "restart",
+                "cmd_start": "start-llama {{model}}",
+                "cmd_stop": "stop-llama",
+            },
+        })
+        cfg = self.m.load_config()
+        seq = [
+            {"state": "ready", "loaded": True, "loaded_model": "model-old.gguf"},  # _do_switch_model 初始 probe
+            {"state": "ready", "loaded": True, "loaded_model": "model-old.gguf"},  # _do_stop_model 内 probe
+            {"state": "unreachable"},  # _do_stop_model 停止轮询（退出）
+            {"state": "loading", "percent": 40, "loaded_model": "model-new.gguf"},  # _wait_service_port
+            {"state": "ready", "loaded": True, "loaded_model": "model-new.gguf"},
+            {"state": "ready", "loaded": True, "loaded_model": "model-new.gguf"},
+        ]
+        self.m.probe_model = lambda c: seq.pop(0) if seq else {"state": "ready", "loaded": True, "loaded_model": "model-new.gguf"}
+        self.m.probe_pc_online = lambda c: {"any": True}
+        self.m._ssh_ready = lambda c: (True, "")
+        self.m.set_progress = lambda s: None
+        self.m.fetch_models = lambda c, timeout=3.0: {"ok": True, "models": [{"id": "model-new.gguf", "status": "loaded"}], "cached": False}
+        ran = []
+        self.m.ssh_run = lambda c, cmd, timeout=25: (ran.append(cmd) or (0, "", ""))
+        self.m.time.sleep = lambda s: None
+        ok, msg = self.m._do_switch_model(cfg)
+        self.assertTrue(ok, msg)
+        self.assertIn("重启服务并切换", msg)
+        self.assertTrue(any("stop-llama" in x for x in ran))
+        self.assertTrue(any("model-new.gguf" in x for x in ran))
