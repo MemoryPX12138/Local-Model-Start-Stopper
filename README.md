@@ -27,14 +27,14 @@
 
 ## 界面预览
 
-### 1. 主面板（电脑在线、模型已就绪，可选择下次启动的模型）
+### 1. 主面板（电脑在线、模型已就绪，可选择目标模型并实时切换）
 ![主面板（就绪状态）](docs/screenshots/01-dashboard-ready.png)
 
-### 2. 模型加载中（显示加载进度与后台任务状态）
-![模型加载进度](docs/screenshots/02-model-loading.png)
+### 2. 手机端自适应控制台（单列毛玻璃布局，无横向溢出）
+![手机端控制台](docs/screenshots/02-model-loading.png)
 
-### 3. 设置与 PC 端初始化（placeholder 提示填写内容）
-![设置与 PC 端初始化](docs/screenshots/03-settings.png)
+### 3. 推理框架设置（独立档案切换与模型切换策略配置）
+![推理框架设置](docs/screenshots/03-settings.png)
 
 ## 部署环境与支持范围
 
@@ -60,13 +60,15 @@
 
 ### 模型兼容性（重要）
 
-v1.0.0 已完整验证的推理服务是 **Basalt**（提供 `/health` 的 `loaded`、`load.percent`/`percent`、OpenAI 风格 `/v1/models`、`POST /v1/load` 接口）。
+应用内置 **Basalt / llama.cpp / Strata / 自定义** 四套独立配置档案，可在「推理框架」设置页内切换：
 
-其他推理引擎（如 llama.cpp server、vLLM、Ollama、Strata 等）的 health 字段、模型切换 API、API Key 鉴权方式各不相同：
-- **开机、关机、一键启动/关闭中的开关机环节、自定义启停脚本**均可正常使用（只要填写你自己的启动/停止命令）。
-- **模型下拉列表与自动切换模型**仅在服务兼容 Basalt/OpenAI 风格接口时可用。
-- API Key 当前支持「**Windows 电脑上的 Key 文件路径**」读取并作为 `Authorization: Bearer` 发送；留空时会尝试从运行中的 Basalt 进程命令行参数 `--api-key-file` 自动探测。
-- 更多细节与下一版本多引擎适配计划见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+- **Basalt（已完整实测）**：支持 `/health` 状态与加载百分比、`/v1/models` 模型列表、`/v1/load` HTTP 热切换；冷启动前自动把所选模型调到 `basalt_config.json` 首位，避免默认预加载覆盖所选模型。
+- **llama.cpp**：默认「重启服务换模型」（执行停止命令 → 带目标模型重新启动 → 等待就绪，**不会关闭电脑**），也可切换为「HTTP 接口热切换」（适配 router 模式）。兼容 `{{model}}` 占位符或自动替换原命令中的 `-m` / `--model` 参数。
+- **Strata（可配置模板）**：支持「自动 / HTTP 接口热切换 / 重启服务换模型」三种策略，可在设置页填写它的 HTTP 加载接口路径（留空默认 `/v1/load`）或启停命令模板。
+- **自定义**：自由填写启停命令模板与可选 HTTP 加载接口，开关机控制不限推理引擎。
+- **候选模型列表**：每个框架都可手填一行一个的候选模型（别名或 `.gguf` 完整路径），与接口抓取的 `/v1/models` 合并进下拉框。
+- **API Key**：支持读取「Windows 电脑上的 Key 文件路径」并作为 `Authorization: Bearer` 发送（禁止跨源重定向携带）。
+- 更多细节见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
 ## 下载与安装
 

@@ -168,7 +168,7 @@
 
   .mobile-tabs { display: none; }
 
-  .content { width: 100%; max-width: 1060px; margin: 0 auto; padding: 18px 22px 28px; min-width: 0; }
+  .content { width: 100%; max-width: 1320px; margin: 0 auto; padding: 18px 26px 28px; min-width: 0; }
   .page { display: none; }
   .page.active { display: block; }
   .page-head { margin-bottom: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -770,6 +770,7 @@
       var el = $("page-" + name);
       if (el) el.classList.toggle("active", name === p);
     });
+    try { if (history.replaceState) history.replaceState(null, "", "#" + p); } catch (e) {}
     Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"), function (b) {
       b.classList.toggle("active", b.getAttribute("data-nav") === p);
     });
@@ -1325,6 +1326,10 @@
   window.copyPubKey = copyPubKey;
   window.updateSwitchModeFields = updateSwitchModeFields;
 
+  var initialHash = (location.hash || "").replace(/^#/, "");
+  if (["console", "framework", "settings", "logs"].indexOf(initialHash) !== -1) {
+    switchPage(initialHash);
+  }
   loadConfig(false);
   refresh();
   setInterval(refresh, 2500);
