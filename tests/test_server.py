@@ -524,3 +524,39 @@ class MultiFrameworkTests(unittest.TestCase):
         self.assertIn("重启服务并切换", msg)
         self.assertTrue(any("stop-llama" in x for x in ran))
         self.assertTrue(any("model-new.gguf" in x for x in ran))
+
+
+class ModelSelectPersistTests(unittest.TestCase):
+    def test_persist_config_keeps_profiles_source_of_truth(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            mod = load_module(tmp)
+            # 直接走 HTTP /api/model/select 验证真实接口端到端落盘
+            fw = mod.load_config()["active_framework"]
+            mod.save_config({"profiles": {fw: {"models_url": "http://127.0.0.1:1/v1/models", "candidates": ["alpha-model", "beta-model"]}}})
+
+            sock_path = os.path.join(tmp, "app.sock")
+            mod.SOCKET_PATH = sock_path
+            srv = mod.ThreadingUnixServer(sock_path, mod.Handler)
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                client = _UnixHTTPClient(sock_path)
+                code, body = client.request("POST", "/api/model/select", body={"model": "beta-model"},
+                                            headers={"X-Trim-Userid": "1000", "X-Trim-Isadmin": "true", "Content-Type": "application/json"})
+                self.assertEqual(code, 200, body)
+                data = json.loads(body.decode("utf-8"))
+                self.assertTrue(data["ok"])
+                self.assertEqual(data["selected"], "beta-model")
+
+                # 紧接着查 status 接口和磁盘文件，selected 都必须立即是 beta-model，不能回弹
+                code2, body2 = client.request("GET", "/api/status", headers={"X-Trim-Userid": "1000", "X-Trim-Isadmin": "true"})
+                st = json.loads(body2.decode("utf-8"))
+                self.assertEqual(st["selected_model"], "beta-model")
+                time.sleep(0.2)
+                self.assertEqual(mod.load_config()["selected" if "selected" in mod.load_config() else "model"]["selected"], "beta-model")
+            finally:
+                srv.shutdown()
+                srv.server_close()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

@@ -432,7 +432,7 @@ def _persist_config(cfg):
             json.dump(stored, f, ensure_ascii=False, indent=2)
         os.chmod(tmp, 0o600)
         os.replace(tmp, CONFIG_PATH)
-    return cfg
+    return project_profile(cfg)
 
 
 def load_config():
@@ -1863,6 +1863,10 @@ class Handler(BaseHTTPRequestHandler):
                         msg = res.get("error") or ("模型 %s 不在模型列表或候选模型里" % target)
                         self._json({"ok": False, "error": "无法选用该模型：%s" % msg}, 400 if ids else 409)
                         return
+            fw = cfg.get("active_framework") or "basalt"
+            # 必须直接写入当前激活框架的独立档案 profiles[fw].selected，
+            # 否则只改投影字段 cfg["model"]["selected"] 会被旧 profiles 原样覆盖回弹
+            cfg["profiles"][fw]["selected"] = target
             cfg["model"]["selected"] = target
             try:
                 saved = _persist_config(cfg)
