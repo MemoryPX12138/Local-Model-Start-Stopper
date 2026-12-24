@@ -38,7 +38,9 @@ class _UnixHTTPClient:
         hdrs.setdefault("Connection", "close")
         if data is not None:
             hdrs.setdefault("Content-Length", str(len(data)))
-        lines = ["%s %s HTTP/1.1" % (method, path), "Host: localhost"]
+        lines = ["%s %s HTTP/1.1" % (method, path)]
+        if not any(k.lower() == "host" for k in hdrs):
+            lines.append("Host: localhost")
         for k, v in hdrs.items():
             lines.append("%s: %s" % (k, v))
         raw = ("\r\n".join(lines) + "\r\n\r\n").encode("utf-8") + (data or b"")
@@ -270,6 +272,32 @@ class HttpServerTests(unittest.TestCase):
         # 跨源 Origin 被拒
         code, _ = self.client.request("POST", "/api/action", body={"action": "wake"},
                                       headers=dict(self.ADMIN, **{"Content-Type": "application/json", "Origin": "https://evil.example"}))
+        self.assertEqual(code, 403)
+        # 飞牛网关场景：Host 被 nginx 剥掉端口（$host），Origin 带端口，或带 X-Forwarded-Host → 应放行
+        code, _ = self.client.request("POST", "/api/action", body={"action": "invalid_probe_only"},
+                                      headers=dict(self.ADMIN, **{
+                                          "Host": "192.168.31.100",
+                                          "Origin": "https://192.168.31.100:56667",
+                                          "Content-Type": "application/json",
+                                      }))
+        self.assertNotEqual(code, 403)
+        code, _ = self.client.request("POST", "/api/action", body={"action": "invalid_probe_only"},
+                                      headers=dict(self.ADMIN, **{
+                                          "Host": "mynas.example.com",
+                                          "X-Forwarded-Host": "mynas.example.com:56667",
+                                          "X-Forwarded-Proto": "https",
+                                          "Origin": "https://mynas.example.com:56667",
+                                          "Content-Type": "application/json",
+                                      }))
+        self.assertNotEqual(code, 403)
+        # 伪造 Origin 域名为攻击者域名时仍拒绝（即便带了 X-Forwarded-Host）
+        code, _ = self.client.request("POST", "/api/action", body={"action": "wake"},
+                                      headers=dict(self.ADMIN, **{
+                                          "Host": "mynas.example.com",
+                                          "X-Forwarded-Host": "mynas.example.com:56667",
+                                          "Origin": "https://evil.example:56667",
+                                          "Content-Type": "application/json",
+                                      }))
         self.assertEqual(code, 403)
         # OPTIONS 不允许
         code, _ = self.client.request("OPTIONS", "/api/action")

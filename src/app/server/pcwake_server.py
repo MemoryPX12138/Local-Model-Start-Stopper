@@ -1136,8 +1136,31 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _same_origin_ok(self):
-        """CSRF 纵深防御：若请求携带 Origin / Referer，其 host 必须与 Host 头一致。"""
-        host = (self.headers.get("Host") or "").strip().lower()
+        """CSRF 纵深防御：若请求携带 Origin / Referer，其 host 必须与外部访问 host 一致。
+
+        兼容飞牛网关链路：外层 nginx 将 Host 设为 $host（不带端口），
+        并把原始 Host（含端口）放入 X-Forwarded-Host。优先使用 X-Forwarded-Host，
+        同时兼容 X-Forwarded-Proto 判断默认端口。
+        """
+        fwd_host = (self.headers.get("X-Forwarded-Host") or "").split(",")[0].strip().lower()
+        host = fwd_host or (self.headers.get("Host") or "").strip().lower()
+        if not host:
+            return False
+
+        def _canon(h):
+            h = h.strip().lower()
+            if h.endswith(":80"):
+                return h[:-3]
+            if h.endswith(":443"):
+                return h[:-4]
+            return h
+
+        allowed = _canon(host)
+        # 网关若把 Host 剥成不带端口的域名，同时接受浏览器实际访问的非标准端口（如 56666/56667）
+        # 安全边界在于主机名（IP/域名）必须完全一致，端口放宽只在外部端口不可知时兜底。
+        allowed_hostname = host.rsplit(":", 1)[0] if ":" in host and not host.startswith("[") else host
+        allow_port_wildcard = ":" not in host
+
         for hname in ("Origin", "Referer"):
             val = (self.headers.get(hname) or "").strip()
             if not val:
@@ -1146,11 +1169,15 @@ class Handler(BaseHTTPRequestHandler):
                 parsed = urllib.parse.urlsplit(val)
             except Exception:
                 return False
-            ohost = (parsed.netloc or "").lower()
-            if not ohost:
+            if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
                 return False
-            if host and ohost != host:
-                return False
+            ohost = _canon(parsed.netloc)
+            if ohost == allowed:
+                continue
+            ohostname = parsed.hostname or ""
+            if allow_port_wildcard and ohostname.lower() == allowed_hostname:
+                continue
+            return False
         return True
 
     def _send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
