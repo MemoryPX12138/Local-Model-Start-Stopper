@@ -21,7 +21,7 @@
     --violet: #a78bfa;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; }
+  html, body { margin: 0; min-height: 100%; max-width: 100%; overflow-x: hidden; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
     color: var(--text);
@@ -32,8 +32,9 @@
     min-height: 100vh;
     padding: 22px 14px 40px;
   }
-  .wrap { max-width: 920px; margin: 0 auto; }
-  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .wrap { width: 100%; max-width: 920px; min-width: 0; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; min-width: 0; }
+  header > div:last-of-type { min-width: 0; }
   .logo {
     width: 52px; height: 52px; border-radius: 16px; flex: 0 0 auto;
     display: grid; place-items: center;
@@ -57,8 +58,9 @@
   .platform-note { margin: 0 0 14px; padding: 9px 12px; border-radius: 10px; font-size: 12px; line-height: 1.6;
                    color: #9db2ce; background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.18); }
 
-  .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .status-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
   .status-card {
+    min-width: 0; max-width: 100%;
     background: var(--card); border: 1px solid var(--line); border-radius: 16px;
     padding: 16px 18px; backdrop-filter: blur(10px);
     box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35);
@@ -70,24 +72,33 @@
   .badge.warn { color: var(--amber); }
   .badge.bad { color: var(--red); }
   .badge.muted { color: #94a3b8; }
-  .meta { color: var(--muted); font-size: 12px; margin-top: 8px; word-break: break-all; line-height: 1.5; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 8px; word-break: break-all; overflow-wrap: anywhere; line-height: 1.5; }
   .field-hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-top: 4px; word-break: break-all; }
-  .model-picker { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
-  .model-picker > label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
-  .model-picker-row { display: flex; gap: 8px; align-items: center; }
+  .model-picker { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); min-width: 0; max-width: 100%; }
+  .model-picker > label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; line-height: 1.5; }
+  .model-picker-row { display: flex; gap: 8px; align-items: center; min-width: 0; max-width: 100%; }
   .model-picker select {
-    flex: 1; min-width: 0; font-family: inherit; font-size: 12.5px; color: var(--text);
-    background: rgba(2, 6, 23, 0.55); border: 1px solid var(--line); border-radius: 9px;
-    padding: 8px 10px; outline: none;
+    flex: 1 1 0; width: auto; min-width: 0; max-width: 100%; font-family: inherit; font-size: 12.5px; color: var(--text);
+    background-color: rgba(2, 6, 23, 0.55); border: 1px solid var(--line); border-radius: 9px;
+    padding: 9px 28px 9px 10px; outline: none;
+    -webkit-appearance: none; appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, #8ea0b8 50%), linear-gradient(135deg, #8ea0b8 50%, transparent 50%);
+    background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
   }
+  .model-picker .btn.small { flex: 0 0 auto; white-space: nowrap; }
+  .btn.switch-btn { width: 100%; margin-top: 9px; padding: 10px 12px; font-size: 13.5px; font-weight: 600; }
+  .btn.switch-btn small { font-size: 11px; color: #93c5fd; }
+  .switch-hint { font-size: 11px; color: var(--muted); line-height: 1.6; margin-top: 7px; word-break: break-word; }
   .model-picker select:focus { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 0 0 3px rgba(56,189,248,0.1); }
   .progress { height: 4px; border-radius: 99px; background: rgba(148,163,184,0.16); margin-top: 10px; overflow: hidden; display: none; }
   .progress.show { display: block; }
   .progress > i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #38bdf8, #a78bfa); transition: width .6s ease; }
 
   .actions { margin-top: 14px; display: grid; gap: 10px; }
-  .action-main { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .action-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .action-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .action-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   button {
     font-family: inherit; cursor: pointer; border: 0; border-radius: 13px;
     transition: transform .08s ease, filter .15s ease, opacity .15s ease;
@@ -138,8 +149,8 @@
   details.settings[open] > summary::before { transform: rotate(90deg); }
   .settings-body { padding: 4px 18px 18px; border-top: 1px solid var(--line); }
   .section-title { font-size: 12px; color: var(--muted); letter-spacing: 1px; margin: 18px 0 8px; }
-  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
-  .field { display: grid; gap: 5px; }
+  .form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; }
+  .field { display: grid; gap: 5px; min-width: 0; }
   .field.full { grid-column: 1 / -1; }
   .field label { font-size: 11.5px; color: var(--muted); }
   .field input, .field textarea {
@@ -178,10 +189,21 @@
   #toast.fail { border-color: rgba(248,113,113,0.45); color: #fecaca; }
 
   @media (max-width: 640px) {
-    body { padding: 14px 10px 30px; }
-    .status-grid, .action-main { grid-template-columns: 1fr; }
-    .action-row { grid-template-columns: 1fr 1fr; }
-    .form-grid { grid-template-columns: 1fr; }
+    body { padding: 12px 10px 30px; }
+    header { gap: 11px; margin-bottom: 14px; }
+    .logo { width: 44px; height: 44px; border-radius: 13px; }
+    .logo svg { width: 25px; height: 25px; }
+    .sub { font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
+    .status-grid, .action-main { grid-template-columns: minmax(0, 1fr); }
+    .action-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .form-grid { grid-template-columns: minmax(0, 1fr); }
+    .status-card { padding: 14px 14px; border-radius: 14px; }
+    .settings-body { padding: 4px 14px 16px; }
+    details.settings > summary { padding: 13px 14px; }
+    .steps { padding-left: 16px; font-size: 12px; }
+    .hint { word-break: break-word; }
+    .field input, .field textarea, .model-picker select { max-width: 100%; font-size: 16px; }
+    .model-picker select { padding-top: 10px; padding-bottom: 10px; }
     h1 { font-size: 19px; }
     .badge { font-size: 17px; }
   }
@@ -219,11 +241,13 @@
       <div id="modelMeta" class="meta">—</div>
       <div id="modelProgressWrap" class="progress"><i id="modelProgress"></i></div>
       <div class="model-picker">
-        <label for="modelSelect">下次启动的模型（从模型服务列表选择）</label>
+        <label for="modelSelect">目标模型（下方切换按钮与启动模型共用此选择框）</label>
         <div class="model-picker-row">
           <select id="modelSelect" onchange="selectModel(this.value)"></select>
           <button class="btn small" type="button" onclick="refreshModels()">刷新列表</button>
         </div>
+        <button id="btnSwitchModel" class="btn cyan switch-btn" type="button" data-action="switch_model" onclick="doSwitchNow()">现在切换模型<small>模型服务运行中实时换模型，无需重启服务或电脑</small></button>
+        <div class="switch-hint">用法：先在下拉框选好目标模型。<b>服务已运行</b>时点「现在切换模型」立即热切换；<b>服务未运行 / 关机后</b>直接点下方「启动模型」或「一键启动」，会自动启动并加载这里选中的模型。</div>
         <div id="modelsHint" class="meta"></div>
       </div>
     </div>
@@ -334,6 +358,7 @@
     wake: "开机",
     shutdown: "关机",
     start_model: "启动模型",
+    switch_model: "现在切换模型",
     stop_model: "关闭模型",
     start_all: "一键启动",
     stop_all: "一键关闭"
@@ -656,12 +681,27 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model: v })
       });
-      toast(v ? ("下次启动模型：" + v) : "下次启动：由模型服务决定");
+      toast(v ? ("已选目标模型（启动/切换共用）：" + v) : "已设为自动：由模型服务决定");
       await refresh();
     } catch (e) {
       toast(e.message, true);
       await refresh();
     }
+  }
+
+  async function doSwitchNow() {
+    if (state && state.busy) return;
+    var v = ($("modelSelect").value || "").trim();
+    if (!v) {
+      toast("请先在上面的下拉框里选择一个具体模型", true);
+      return;
+    }
+    var mstate = state && state.model ? state.model.state : "";
+    if (mstate === "unreachable" || mstate === "stopped" || mstate === "offline") {
+      toast("模型服务当前未在运行，请直接点下方「启动模型」，会自动加载所选模型", true);
+      return;
+    }
+    await doAction("switch_model");
   }
 
   async function refreshModels() {
@@ -675,6 +715,7 @@
   }
 
   window.selectModel = selectModel;
+  window.doSwitchNow = doSwitchNow;
   window.refreshModels = refreshModels;
   window.doAction = doAction;
   window.saveConfig = saveConfig;

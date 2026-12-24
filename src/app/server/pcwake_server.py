@@ -609,10 +609,12 @@ def post_load(cfg, model_name):
         return False, "未配置模型列表地址，无法请求加载模型"
     url = base + "/v1/load"
     key = ensure_api_key(cfg)
-    code, body, err = http_request(url, method="POST", payload={"model": model_name}, token=key, timeout=10)
+    # Basalt 的 /v1/load 会同步等待模型权重加载完成才返回（实测 20~35 秒），
+    # 给 40 秒超时，尽量避免每次都因 10 秒超时而提前断开。
+    code, body, err = http_request(url, method="POST", payload={"model": model_name}, token=key, timeout=40)
     if code == 401:
         key = ensure_api_key(cfg, force=True)
-        code, body, err = http_request(url, method="POST", payload={"model": model_name}, token=key, timeout=10)
+        code, body, err = http_request(url, method="POST", payload={"model": model_name}, token=key, timeout=40)
     if code is None:
         # 连接中断/超时：请求可能已经在加载中
         return True, "加载请求已发出（等待响应时超时，继续轮询）"
@@ -1054,6 +1056,49 @@ def _do_stop_model(cfg):
     return False, "停止命令已执行（rc=%s），但模型仍在运行：%s" % (rc, (err or out or "无输出")[:300])
 
 
+def _do_switch_model(cfg):
+    """在模型服务已运行的情况下，直接实时切换到当前 selected 模型（不重启电脑/服务）。"""
+    target = (cfg["model"].get("selected") or "").strip()
+    if not target:
+        return False, "请先在上方下拉框选择一个具体模型，再点击「现在切换模型」"
+    model = probe_model(cfg)
+    if model["state"] == "unreachable":
+        if not probe_pc_online(cfg)["any"]:
+            return False, "电脑当前离线。请先用「一键启动」或「开机」打开电源"
+        return False, "模型服务未在运行。「现在切换模型」用于服务运行中实时切换；冷启动请直接点「启动模型」"
+    res = fetch_models(cfg, timeout=3.0)
+    ids = [x["id"] for x in res.get("models", [])] if res.get("ok") else []
+    if res.get("ok") and ids and target not in ids:
+        return False, "所选模型 %s 不在模型服务列表里，请刷新列表后重新选择" % target
+    if model["state"] == "ready" and model.get("loaded_model") == target:
+        return True, "当前运行的已是所选模型（%s），无需切换" % target
+
+    set_progress("正在请求加载模型：%s…" % target)
+    ok_load, lmsg = post_load(cfg, target)
+    if not ok_load:
+        return False, "切换模型请求失败：%s" % lmsg
+
+    set_progress("正在加载并切换模型：%s…" % target)
+    deadline = time.time() + max(120, int(cfg["timeouts"]["model_start"]))
+    confirmed = 0
+    while time.time() < deadline:
+        m = probe_model(cfg)
+        if m["state"] == "ready" and m.get("loaded_model") == target:
+            confirmed += 1
+            # 连续两次探测一致才确认，避免把切换中间态误判为完成
+            if confirmed >= 2:
+                return True, "已实时切换为模型（%s），未重启模型服务" % target
+        else:
+            confirmed = 0
+        if m["state"] == "loading":
+            pct = m.get("percent")
+            set_progress("模型加载中…" + (" %s%%" % pct if pct is not None else "") + "（目标 %s）" % target)
+        elif m["state"] == "unreachable":
+            return False, "切换过程中模型服务失去响应，请查看 PC 端模型服务状态"
+        time.sleep(1.5)
+    return False, "切换超时：目标模型 %s 未在限定时间内就绪" % target
+
+
 def _do_start_all(cfg):
     if not probe_pc_online(cfg)["any"] and probe_model(cfg)["state"] == "unreachable":
         ok, msg = _do_wake(cfg)
@@ -1081,6 +1126,7 @@ def _run_action(action):
             "wake": _do_wake,
             "shutdown": _do_shutdown,
             "start_model": _do_start_model,
+            "switch_model": _do_switch_model,
             "stop_model": _do_stop_model,
             "start_all": _do_start_all,
             "stop_all": _do_stop_all,
@@ -1097,7 +1143,7 @@ def _run_action(action):
 
 
 def start_action(action):
-    if action not in ("wake", "shutdown", "start_model", "stop_model", "start_all", "stop_all"):
+    if action not in ("wake", "shutdown", "start_model", "switch_model", "stop_model", "start_all", "stop_all"):
         return False, "未知操作"
     with STATE_LOCK:
         if STATE["busy"]:

@@ -9,6 +9,8 @@
             "gatewayPrefix": "/app/pcwake",
             "gatewaySocket": "app.sock",
             "url": "/app/pcwake",
+            "width": 1080,
+            "height": 660,
             "allUsers": false,
             "control": {
                 "accessPerm": "readonly"

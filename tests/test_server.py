@@ -369,3 +369,45 @@ class PromoteDefaultModelTests(unittest.TestCase):
             self.assertTrue(ok3)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class SwitchModelTests(unittest.TestCase):
+    def test_switch_model_flow(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            mod = load_module(tmp)
+            cfg = mod.load_config()
+            cfg["model"]["selected"] = "target-m"
+            # 未指定模型报错
+            cfg["model"]["selected"] = ""
+            ok, msg = mod._do_switch_model(cfg)
+            self.assertFalse(ok)
+            self.assertIn("下拉框", msg)
+            # 服务未运行报错并提示用启动模型
+            cfg["model"]["selected"] = "target-m"
+            orig_probe = mod.probe_model
+            mod.probe_model = lambda c: {"state": "unreachable", "loaded": False}
+            mod.probe_pc_online = lambda c: {"any": True}
+            ok2, msg2 = mod._do_switch_model(cfg)
+            self.assertFalse(ok2)
+            self.assertIn("启动模型", msg2)
+            # 正常热切换：请求后连续两次 ready 确认
+            seq = [
+                {"state": "ready", "loaded": True, "loaded_model": "old-m"},
+                {"state": "loading", "loaded": False, "loaded_model": "target-m", "percent": 50},
+                {"state": "ready", "loaded": True, "loaded_model": "target-m"},
+                {"state": "ready", "loaded": True, "loaded_model": "target-m"},
+            ]
+            mod.probe_model = lambda c: seq.pop(0) if seq else {"state": "ready", "loaded": True, "loaded_model": "target-m"}
+            mod.fetch_models = lambda c, timeout=3.0: {"ok": True, "models": [{"id": "target-m"}, {"id": "old-m"}]}
+            mod.post_load = lambda c, name: (True, "")
+            mod.set_progress = lambda s: None
+            orig_sleep = mod.time.sleep
+            mod.time.sleep = lambda s: None
+            ok3, msg3 = mod._do_switch_model(cfg)
+            mod.time.sleep = orig_sleep
+            mod.probe_model = orig_probe
+            self.assertTrue(ok3, msg3)
+            self.assertIn("target-m", msg3)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
