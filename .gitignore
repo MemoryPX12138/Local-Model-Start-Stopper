@@ -4,6 +4,8 @@ dist/
 *.fpk
 
 # 本机配置 / 密钥 / 备份（绝不要提交）
+.env
+.env.*
 backup/
 *.key
 *.pem

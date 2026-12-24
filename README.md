@@ -1,228 +1,201 @@
-# 本地模型启停器（Local Model Start-Stopper / pcwake）· 飞牛原生应用 · Windows 版
+# 本地模型启停器 / Local Model Start-Stopper
 
-> v1.0.0 —— 飞牛上的 Windows 电脑与本地模型控制面板：一键开机/关机，一键启动/关闭本地模型服务。
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
-在飞牛桌面点一下，就能控制局域网里的一台 **Windows 10 / 11 电脑**：
+在飞牛 NAS（fnOS）桌面上点一下，就能远程唤醒、关机局域网里的 Windows 电脑，并启动、关闭电脑上的本地大模型推理服务。
 
-- **开机**：给电脑发 WOL（Wake-on-LAN）幻数据包
-- **关机**：通过 SSH 执行 `shutdown /s /t 0`
-- **启动模型**：通过 SSH 在电脑上启动本地模型服务
-- **关闭模型**：通过 SSH 停止本地模型服务（释放显存）
-- **一键启动**：开机 + 等上线 + 启动模型 + 等就绪
-- **一键关闭**：停止模型 + 关机
-- **模型选择**：实时抓取模型服务的模型列表（OpenAI 风格 `/v1/models`），在面板里选「下次启动的模型」
-- 状态实时显示：电脑在线/离线、SSH 是否就绪、模型未运行 / 加载中（百分比）/ 已就绪
+- **中文名**：本地模型启停器
+- **英文名**：Local Model Start-Stopper
+- **飞牛内部包名**：`pcwake`（飞牛应用中心/包管理唯一标识，安装包名为 `pcwake-<版本>.fpk`）
 
-> **仅支持 Windows 电脑端**：Linux / 其他系统电脑端未测试，不在支持范围内。
-> 应用在飞牛（fnOS）侧运行，不要在飞牛上启动模型；模型服务跑在你的局域网电脑上。
+> **一句话总结**：NAS 常开、电脑按需工作——不用离开飞牛桌面，就能让局域网里的 Windows 电脑“随用随开、用完即关”，并自动把本地模型加载到就绪状态。
 
-## 兼容性说明（v1.0.0）
+## 功能特性
 
-当前版本已完整验证的推理服务是 **Basalt**（OpenAI 风格 `/v1/models`、`/health` 的 `loaded`/`load.percent`、`POST /v1/load`）。
+- **开机**：Wake-on-LAN（WOL）幻数据包唤醒（同时发送配置的广播地址与 `255.255.255.255`）
+- **关机**：通过 SSH 执行关机命令（默认 `shutdown /s /t 0`），并等待电脑真正离线
+- **启动 / 关闭模型**：通过 SSH 执行自定义启动、停止命令；启动命令默认由 `setup-pc.ps1` 生成包装脚本，通过**计划任务（S4U）**后台无人值守启动，不需要用户登录桌面，也不会随 SSH 断开而被杀
+- **一键启动**：电脑离线时自动先 WOL 开机、等待上线，再启动模型并等待就绪；电脑已在线则直接启动/检查模型
+- **一键关闭**：先停止模型（释放显存），再关闭电脑
+- **模型列表与「下次启动的模型」**：实时抓取模型服务的模型列表（OpenAI 风格 `/v1/models`），在下拉框里选下次要加载的模型；启动时若当前加载的不是所选模型，会调用接口切换并等待目标模型就绪
+- **实时状态面板**：显示电脑在线/离线、SSH 是否就绪、模型未运行 / 加载中（百分比）/ 已就绪，以及当前实际加载的模型名
+- **智能在线判断**：除 SSH 和模型端口外，还探测 SMB(445)、RDP(3389)、RPC(135)、NetBIOS(139)；即使电脑开着但 `sshd` 没启动，也不会把整台电脑误报为「离线」，而是提示 SSH 未就绪
+- **PC 端初始化与离线 OpenSSH**：面板一键下载自动生成的 `setup-pc.ps1`（自动装 OpenSSH、写入 NAS 公钥、关闭快速启动、开启网卡 WOL、生成启停脚本），并内置 OpenSSH 离线安装包（MSI + ZIP）供 Windows 无法在线安装时本地下载
+- **运行安全合规**：以飞牛专用包用户 `pcwake`（`run-as: package`）运行；入口与全部 API 仅限飞牛管理员；带 CSRF 防护；不监听 TCP 端口；卸载可选保留/删除数据
 
-其他推理引擎（llama.cpp server、vLLM、Strata、Ollama 等）的 health 字段、模型切换接口、API Key 鉴权方式各不相同，v1.0.0 **未做逐一适配**，属于下一大版本的计划。当前可做的通用化只是：启动/停止/关机命令、健康检查地址、模型列表地址都可以在面板里自定义；如果你的服务遵循 OpenAI 风格接口并能返回 `loaded` 字段，多半能用，但不保证。详见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+## 界面预览
 
-> 应用显示名：中文 **本地模型启停器** / 英文 **Local Model Start-Stopper**（应用中心与桌面入口按系统语言显示；包内 `i18n/zh-CN` 与 `i18n/en-US`，桌面入口用 `${entry.title}`）。
+### 1. 主面板（电脑在线、模型已就绪，可选择下次启动的模型）
+![主面板（就绪状态）](docs/screenshots/01-dashboard-ready.png)
 
-## 安装与使用
+### 2. 模型加载中（显示加载进度与后台任务状态）
+![模型加载进度](docs/screenshots/02-model-loading.png)
 
-### 1. 安装本应用
+### 3. 设置与 PC 端初始化（placeholder 提示填写内容）
+![设置与 PC 端初始化](docs/screenshots/03-settings.png)
 
-在飞牛应用中心手动安装 `pcwake.fpk`（或使用 `appcenter-cli install-local`），装好后桌面出现 **本地模型启停器** 图标。
+## 部署环境与支持范围
 
-- 应用页面：`/app/pcwake`（统一网关；**仅限飞牛管理员**登录访问，桌面入口也仅管理员可见）
-- 应用文件：应用安装卷的 `/@appcenter/pcwake/`（通过软链 `/var/apps/pcwake/target/` 访问）
-- 数据与配置：安装卷下的 `/@appdata/pcwake/`（`config.json`、SSH 密钥、操作记录；例如装在存储池 1 则为 `/vol1/@appdata/pcwake/`）
-- 服务日志：数据目录下的 `info.log`（超过 4MB 自动截断保留末尾 2MB）
-- 运行身份：专用包用户 `pcwake`（`run-as: package`），不使用 root 常驻
+### NAS 端（飞牛 fnOS）
 
-### 2. 在 Windows 电脑上运行初始化脚本
+| 项目 | 要求 / 说明 |
+|---|---|
+| 系统 | 飞牛 fnOS **1.2.1202 及以上**（已在 fnOS `1.2.1202` 完整实测；`manifest` 声明 `os_min_version = 1.2.1202`） |
+| CPU 架构 | **`x86_64`（x86）**（`manifest` 声明 `platform = x86`；ARM 设备未实测，暂未开放） |
+| 运行时 | 系统自带的 `python3`（标准库即可，无需 pip 安装依赖）与 `ssh` 客户端 |
+| 网络 | 能监听飞牛统一网关 Unix Socket（应用**不开放任何 TCP 端口**），并能访问局域网目标电脑的 WOL/SSH/模型端口 |
+| 访问权限 | **仅飞牛管理员**可见、可访问（普通 NAS 用户看不到桌面图标，直接请求接口也会被拒绝） |
+| 运行身份 | 专用包用户 `pcwake`（`run-as: package`），不使用 root 常驻 |
 
-打开面板 → 展开「设置与 PC 端初始化」：
+### Windows 电脑端（被控目标机）
 
-1. 下载 **setup-pc.ps1**（这个脚本里已嵌入飞牛自动生成的 SSH 公钥）。
-2. 在电脑上**以管理员身份**打开 PowerShell，执行：
+- 系统：**Windows 10 / 11**（仅支持 Windows，不支持 Linux 电脑端）。
+- 必须接**有线网卡**并连接到同一局域网（WOL 通过有线网卡实现；Wi-Fi 一般不支持关机状态下的 WOL）。
+- BIOS 开启网络唤醒：`Wake on LAN` / `Power On By PCI-E` / `Resume by LAN` 设为 `Enabled`，关闭 `ErP Ready` / 深度睡眠。
+- Windows 关闭「快速启动」（`setup-pc.ps1` 会自动执行关闭）。
+- 安装并启用 OpenSSH Server（`setup-pc.ps1` 会自动安装、注册服务、开启自动启动并放行防火墙；若在线可选功能装不上，可用面板提供的离线 MSI/ZIP）。
+- 模型推理引擎：开关机功能**不限引擎**；「模型列表 / 模型切换 / 加载百分比」功能以 **Basalt** 的接口为基准完整验证（其他引擎见下方兼容性说明）。
+
+### 模型兼容性（重要）
+
+v1.0.0 已完整验证的推理服务是 **Basalt**（提供 `/health` 的 `loaded`、`load.percent`/`percent`、OpenAI 风格 `/v1/models`、`POST /v1/load` 接口）。
+
+其他推理引擎（如 llama.cpp server、vLLM、Ollama、Strata 等）的 health 字段、模型切换 API、API Key 鉴权方式各不相同：
+- **开机、关机、一键启动/关闭中的开关机环节、自定义启停脚本**均可正常使用（只要填写你自己的启动/停止命令）。
+- **模型下拉列表与自动切换模型**仅在服务兼容 Basalt/OpenAI 风格接口时可用。
+- API Key 当前支持「**Windows 电脑上的 Key 文件路径**」读取并作为 `Authorization: Bearer` 发送；留空时会尝试从运行中的 Basalt 进程命令行参数 `--api-key-file` 自动探测。
+- 更多细节与下一版本多引擎适配计划见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+
+## 下载与安装
+
+### 安装包说明
+
+- **最新 Release**：请前往仓库右侧 [Releases](https://github.com/MemoryPX12138/Local-Model-Start-Stopper/releases) 页面下载 `pcwake-<版本>.fpk`。
+- **关于签名**：
+  - 如果 Release 页面同时提供**已签名版**（带 `developer.crt` / `META-INF` 签名）和**未签名本地调试版**，优先下载**已签名版**，飞牛手动安装时不会有未签名风险提示。
+  - 未签名调试包仅用于本地测试；飞牛手动安装时按提示确认继续安装即可。
+- 安装方法：
+  1. 打开飞牛桌面 **应用中心** → 右上角 **手动安装**（或「设置」中的手动安装入口，视系统版本而定）；
+  2. 上传下载好的 `pcwake.fpk`；
+  3. 安装完成后，桌面出现 **本地模型启停器** 图标（管理员可见）。
+
+## 使用方法（完整流程）
+
+### 第 1 步：在 Windows 电脑上运行初始化脚本
+
+1. 用管理员账号登录飞牛，打开桌面 **本地模型启停器**。
+2. 展开底部的 **「设置与 PC 端初始化」**。
+3. 点击下载 **`setup-pc.ps1`**。
+   - 如果这台电脑以前没装过 OpenSSH，建议同时点击下载 **`OpenSSH 离线安装包 (MSI)`**。
+   - 把下载的 `setup-pc.ps1`（和 `MSI` 文件，可选）放到电脑同一个文件夹。
+4. 在 Windows 电脑上，右键开始菜单选择 **「终端(管理员)」** 或 **「Windows PowerShell (管理员)」**，进入刚才的文件夹执行：
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\setup-pc.ps1
    ```
-   脚本会（幂等，可重复运行）：
-   - 安装并启动 OpenSSH 服务器（优先离线 MSI / ZIP，找不到才回退系统可选功能）
-   - 写入飞牛的公钥（管理员账户的 `C:\ProgramData\ssh\administrators_authorized_keys` 和用户自己的 `.ssh\authorized_keys`）
-   - 关闭 Windows 快速启动
-   - 尝试开启网卡 WOL（允许幻数据包唤醒、S5 唤醒）
-   - 创建 `C:\pcwake\` 并生成模型服务启停脚本（通过计划任务以 S4U 方式启动，**不需要用户登录桌面**，重启后自动生效）
-   - 把探测到的 MAC / IP / 模型服务路径写入 `C:\pcwake\setup-result.json`
-3. 如果 Windows「可选功能」装 OpenSSH 没反应：在面板下载 **OpenSSH 离线安装包 (MSI)**（备用 ZIP），和 `setup-pc.ps1` 放到同一个文件夹或「下载」文件夹，再运行脚本，它会自动安装。
-4. 重启进 **BIOS** 开启网络唤醒：`Wake on LAN` / `Power On By PCI-E` / `Resume by LAN` 设为 Enabled，关闭 `ErP Ready` / 深度睡眠；确认板载网卡 Enabled。用**有线网口**。关机后网口灯应仍亮。
-5. 电脑开机后，把 setup 脚本最后打印的「SSH 用户名」填到面板的 `SSH 用户名`，点「保存设置」；再点「读取电脑信息」自动补 MAC 和 API Key 文件路径，确认后保存。
+5. 脚本会自动完成（可重复运行，覆盖启停脚本前会自动备份 `.bak`）：
+   - 安装并启动 OpenSSH Server（设为自动启动、放行 22 端口）；
+   - 把飞牛应用的专用 SSH 公钥写入 Windows 的授权公钥文件；
+   - 关闭 Windows 快速启动、尝试开启网卡 WOL 电源管理；
+   - 自动寻找电脑上的 Basalt 目录并生成 `C:\pcwake\start-basalt.ps1` 与 `C:\pcwake\stop-basalt.ps1`；
+   - 把结果保存到 `C:\pcwake\setup-result.json` 并在窗口最后打印 **SSH 用户名** 与 IP/MAC。
+6. 重启一次 Windows，并进入 BIOS 确认网络唤醒已开启（见上方环境要求）。保存退出 BIOS 后进入系统。
 
-### 3. 在面板里填写配置
+### 第 2 步：在飞牛面板填写连接信息
 
-面板「设置与 PC 端初始化」里需要填的项（placeholder 是填写示例）：
+在面板的「设置与 PC 端初始化」里，按输入框内的灰色提示文字（placeholder）填写：
 
-| 字段 | 填什么 |
+| 字段 | 填什么 | 示例提示 |
+|---|---|---|
+| 电脑 IP | 电脑在局域网里的 IPv4 地址 | `192.168.XXX.XXX` |
+| 电脑 MAC | 有线网卡 MAC（WOL 必需） | `XX:XX:XX:XX:XX:XX`（可自动填） |
+| 广播地址 | 网段广播地址 | `192.168.XXX.255`（留空也会发全网广播） |
+| SSH 端口 | OpenSSH 端口，默认 22 | `22` |
+| SSH 用户名 | Windows 账户名（setup 脚本最后打印的那个） | `你的电脑账户名` |
+| 模型名（显示用） | 面板标签上显示的名字，可自定义 | `Qwen4-35B-A3B` |
+| 模型健康检查地址 | 模型服务健康接口 URL | `http://192.168.XXX.XXX:模型服务端口号/health` |
+| 模型列表地址 | 模型列表 URL | `http://192.168.XXX.XXX:模型服务端口号/v1/models` |
+| API Key 文件 | 电脑上的 Key 文件路径（可选，用于鉴权读取模型列表） | `你的模型服务目录\xxx.apikey` |
+| 启动模型命令 | 通过 SSH 在电脑上启动模型的命令（不能阻塞 SSH 会话） | 见下方说明 |
+| 停止模型命令 | 通过 SSH 停止模型的命令 | 见下方说明 |
+| 关机命令 | 默认即可 | `shutdown /s /t 0` |
+| 超时（秒） | 开机/模型启动/模型停止的最长等待秒数 | `120 / 180 / 25` |
+
+**关于启动 / 停止模型命令（首次默认为空，必须填写）：**
+- 如果第 1 步运行了 `setup-pc.ps1` 且成功找到了 Basalt 目录，直接填：
+  - 启动：`powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\start-basalt.ps1`
+  - 停止：`powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\stop-basalt.ps1`
+- 如果你用的是其他推理引擎或自己的脚本，填你自己的命令即可，但**必须以分离/后台方式启动**（例如在 Windows 上创建计划任务启动），不能直接让前台进程把 SSH 会话卡住，否则 SSH 断开后进程会被 Windows 终止。
+
+填完后点击 **「保存设置」**。
+
+### 第 3 步：自动补全与验证
+
+1. 点击 **「读取电脑信息」**：应用会通过 SSH 读取电脑上的网卡 MAC、当前用户名、Basalt 进程参数，自动把缺失的 **MAC、SSH 用户名、API Key 文件路径** 补上，确认无误后再点一次 **「保存设置」**。
+2. 日常使用：
+   - 电脑关着时点 **「一键启动」** 或 **「开机」**：飞牛会发送 WOL 唤醒电脑，等电脑上线后自动启动模型服务，直到面板显示「已就绪」。
+   - 在「**下次启动的模型**」下拉框中选择模型（点「刷新列表」更新列表），下次启动模型时会自动加载所选模型。
+   - 用完点 **「关闭模型」**（只释放显存、电脑保持开机）或 **「一键关闭」/「关机」**。
+   - 所有执行结果都会显示在状态提示条和下方「操作记录」里。
+
+## 常见问题排查
+
+| 现象 | 解决办法 |
 |---|---|
-| 电脑 IP | 电脑在局域网里的 IPv4，例 `192.168.XXX.XXX` |
-| 电脑 MAC（WOL 必需） | 有线网卡的 MAC，例 `XX:XX:XX:XX:XX:XX`（`读取电脑信息`可自动填） |
-| 广播地址 | 网段广播地址，例 `192.168.XXX.255` |
-| SSH 端口 | 默认 22 |
-| SSH 用户名 | 你的 Windows 账户名（setup 脚本最后会打印） |
-| 模型名（显示用） | 示例默认 `Qwen4-35B-A3B`，可自定义；只是显示标签，真实模型名从模型服务列表读取 |
-| 模型健康检查地址 | `http://192.168.XXX.XXX:模型服务端口号/health` |
-| 模型列表地址 | `http://192.168.XXX.XXX:模型服务端口号/v1/models` |
-| API Key 文件 | 你的模型服务下的 key 文件，例 `你的模型服务目录\xxx.apikey`（可选；留空自动探测；当前版本主要面向 OpenAI 风格 Bearer 鉴权） |
-| 启动模型命令 | 你的 SSH 启动模型命令（不会设置可以让 AI 辅助设置） |
-| 停止模型命令 | 你的 SSH 关闭模型命令（不会设置可以让 AI 辅助设置） |
-| 关机命令 | 默认 `shutdown /s /t 0` |
+| 点「开机」后一直离线 | 检查 BIOS 的 `Wake on LAN` / `Power On By PCI-E` 是否开启、`ErP Ready` 是否关闭、网线是否接在板载有线网口、关机后网口指示灯是否仍亮、Windows 快速启动是否关闭 |
+| 电脑开着但面板提示「SSH 未就绪」 | 在电脑上以管理员身份打开 PowerShell，执行 `Set-Service sshd -StartupType Automatic; Start-Service sshd` |
+| 提示 `找不到服务 sshd` | OpenSSH 装了文件但没注册成服务：以管理员身份重新运行 `setup-pc.ps1`（会自动用 `New-Service` 注册），或手动运行 `New-Service -Name sshd -BinaryPathName '"C:\Program Files\OpenSSH\sshd.exe"' -StartupType Automatic` 后 `Start-Service sshd` |
+| 模型列表提示需要 API Key | 在设置里把「API Key 文件」填成电脑上模型服务的 key 文件完整路径，保存后点「刷新列表」 |
+| 启动模型超时或提示未检测到服务接口 | 确认「启动模型命令」不会在 SSH 前台阻塞；检查「模型健康检查地址」的 IP 和端口是否与电脑防火墙/服务监听一致 |
+| 重跑 `setup-pc.ps1` 覆盖了手动改的脚本 | 脚本覆盖前会自动把原文件备份为 `C:\pcwake\start-basalt.ps1.bak` 与 `stop-basalt.ps1.bak`，把 `.bak` 改回去即可 |
 
-「读取电脑信息」会通过 SSH 读取当前用户、网卡 MAC、模型服务进程命令行，自动补全 MAC、SSH 用户名、API Key 文件路径。**如果提示电脑在线但 SSH 不通**，看下面的排障。
+## 数据保存与卸载
 
-## 模型选择（实时模型列表）
+- **数据位置**：安装在哪个存储卷，数据就在该卷下的 `@appdata/pcwake/` 目录（例如装在存储池 1 则是 `/vol1/@appdata/pcwake/`）。
+- **升级应用**：不会丢失任何配置、SSH 密钥或已选模型（生命周期钩子对官方升级流程做了专门保护）。
+- **卸载应用**：卸载时会弹出向导询问是否保留数据：
+  - **保留配置与密钥**（默认）：配置和密钥留在 NAS 上，重装后自动恢复。
+  - **删除全部数据**：删除 NAS 上的配置、历史记录与 SSH 私钥（不可恢复）。
 
-- 模型状态卡片下方有「**下次启动的模型**」下拉框，选项来自模型服务的 `/v1/models` 实时抓取（显示每个模型的状态：已加载 / 加载中 / 未加载 / 失败）。
-- 切换下拉框立即保存到 `config.json` 的 `model.selected`；「刷新列表」重新请求 `/v1/models`。模型服务没运行时显示上次缓存的列表（标注「上次缓存」）。
-- 点「启动模型 / 一键启动」时：先拉起服务，**再抓一次最新模型列表**，校验所选模型存在；如果当前加载的不是所选模型，就调 `POST /v1/load {"model": ...}` 切换，等 `/health` 显示该模型 `loaded: true` 才返回「已就绪」。
-- 选「（自动：由模型服务决定）」= 不指定，按模型服务自己的行为。
-- `/v1/models` 需要 API Key 时，面板会自动探测 `--api-key-file`，或在设置里填 API Key 文件路径。
+详细隐私说明请阅读 [PRIVACY.md](PRIVACY.md)。
 
-## 模型服务启停说明
+## 本地构建与测试
 
-- 首次安装时，面板的「启动模型命令」和「停止模型命令」**默认为空**，需要你按提示填写（开关机不依赖这两个命令）。
-- 在电脑上运行过 `setup-pc.ps1` 且识别出 Basalt 后，可以直接在面板填：
-  - 启动模型命令：`powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\start-basalt.ps1`
-  - 停止模型命令：`powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\stop-basalt.ps1`（这两项也是 setup 脚本生成包装脚本的默认位置）
-- **注意**：重复运行 `setup-pc.ps1` 会重新生成 `C:\pcwake\start-basalt.ps1` 和 `stop-basalt.ps1`。脚本在覆盖前会自动备份为同目录下的 `.bak` 文件；如果你手动改过这两个脚本（例如加了代理或 HTTPS 联动），重跑前请先确认备份。
-- setup 脚本会自动寻找电脑上的模型服务目录（当前版本已内置对 Basalt 目录的识别：有 `basalt_config.json` + `bin\basalt.exe` 的目录，多个候选时按最近使用时间选），并生成这两个包装脚本：
-  - `start-basalt.ps1`：通过**计划任务** `pcwake-basalt-start` 以 **S4U**（「不管用户是否登录都要运行」、不保存密码）启动该目录里自带的 `start-basalt.ps1`（守护脚本）；若目录没有自带启停脚本，则直接计划任务启动 `basalt.exe serve --config ...`。
-  - `stop-basalt.ps1`：调用该目录的 `stop-basalt.ps1`（先杀守护脚本，再杀服务端口进程和 `basalt.exe`）；没有自带脚本则直接结束 `basalt` / `basalt-vision` 进程。
-- 如果用的是别的推理引擎：在面板里直接填写「启动模型命令」和「停止模型命令」即可，不必使用这两个脚本。
-- **为什么要计划任务**：Windows OpenSSH 在 SSH 会话结束时会把该会话派生的子进程一起杀掉（作业对象限制），所以 SSH 里 `Start-Process` 后台启动的进程会随 SSH 断开消失。计划任务不属于 SSH 会话的作业对象，SSH 断开后仍运行。
-- **为什么用 S4U**：任务以非交互方式（Session 0）运行，电脑开机后停在登录界面、无人登录也能启动模型；不保存密码；没有网络登录凭据（只做本地推理，不影响）。实测：S4U（Session 0）启动 Basalt 后约 30 秒就绪，推理正常。
-- 如果模型服务目录移动了，要改 `C:\pcwake\start-basalt.ps1` / `stop-basalt.ps1`（或面板里的对应命令）。
-
-## OpenSSH 离线安装（Win11 可选功能装不上时）
-
-Windows 11 的 `设置 → 可选功能 → OpenSSH 服务器` 或 `Add-WindowsCapability` 没反应时，用微软官方 Win32-OpenSSH 的 MSI 离线安装即可，和系统可选功能等价，装好后服务名同样是 `sshd`。
-
-- 面板「设置与 PC 端初始化」里直接下载 `OpenSSH-Win64-v10.4.0.0.msi`（推荐）或 `OpenSSH-Win64.zip`（备用）。
-- 来源：<https://github.com/PowerShell/Win32-OpenSSH/releases/tag/10.4.0.0p1-Preview>（PowerShell/Win32-OpenSSH 官方 GitHub Release）
-- 许可：Win32-OpenSSH 项目本身采用 MIT 许可证；分发包内的 OpenSSH 组件遵循 BSD 等许可证。随包的 `server/offline/LICENSE.txt` 与 `server/offline/NOTICE.txt` 为原始压缩包内的许可与版权声明，请勿删除。- SHA256：
-  - MSI：`788d8643464a01eb63640a2fd746f9ed23d106b5a901a35f88dc8cd40e446ac9`
-  - ZIP：`b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957`
-
-用法：把 MSI 和 `setup-pc.ps1` 放同一个文件夹（或「下载」文件夹 / `C:\pcwake`），以管理员身份运行 setup 脚本，它会检测 `sshd` 服务是否已经注册；没注册会自动 `msiexec /qn` 安装、必要时运行 `install-sshd.ps1` 或直接 `New-Service` 注册服务，然后继续后续步骤。
-
-## 故障排查
-
-| 现象 | 检查 |
-|---|---|
-| 点「开机」后一直离线 | BIOS WOL、网卡电源管理「只允许幻数据包唤醒」、关闭快速启动、ErP、是否用有线网卡、关机后网口灯是否亮 |
-| 面板显示离线但电脑实际开着 | 面板同时探测 SSH(22)、模型端口、SMB(445)/RDP(3389)/RPC(135)/NetBIOS(139)；若显示「在线 · SSH 未就绪」，说明 `sshd` 没在运行 |
-| `Get-Service sshd` 报「找不到服务 sshd」 | OpenSSH 没注册成服务：运行 `C:\Program Files\OpenSSH\install-sshd.ps1`（如存在），或管理员 PowerShell 注册服务（见下），或重新以管理员身份运行 `setup-pc.ps1` |
-| SSH 能连但模型起不来 | 看启动脚本、模型服务日志；确认健康检查地址/端口、模型列表地址正确 |
-| 模型加载一直卡住 | 正常，大模型冷启动可能需要几十秒；看面板百分比 |
-| 「读取电脑信息」失败 | 先填 SSH 用户名并保存；确认 setup 脚本已运行、sshd 在运行 |
-| 重启后 sshd 又消失 | 文件/配置/ssh-agent 都在但 sshd 服务没了：多半是清理/优化/还原类软件删了服务；用管理员 PowerShell 重新注册并观察 |
-| 桌面图标不出现 | 刷新飞牛页面/重新登录；应用中心里 `pcwake` 应为 running |
-
-**手动注册 sshd 服务**（管理员 PowerShell，当 `C:\Program Files\OpenSSH\sshd.exe` 存在但服务不存在时）：
-
-```powershell
-$exe = 'C:\Program Files\OpenSSH\sshd.exe'
-New-Service -Name sshd -BinaryPathName "`"$exe`"" -DisplayName 'OpenSSH SSH Server' -StartupType Automatic
-sc.exe privs sshd SeAssignPrimaryTokenPrivilege/SeTcbPrivilege/SeBackupPrivilege/SeRestorePrivilege/SeImpersonatePrivilege
-Start-Service sshd
-Get-Service sshd
-```
-
-**服务存在但没自动启动**：
-
-```powershell
-Set-Service sshd -StartupType Automatic
-Start-Service sshd
-Get-Service sshd        # 应为 Running，StartType 为 Automatic
-```
-
-## 配置说明
-
-- 所有配置保存在 `/vol1/@appdata/pcwake/config.json`（0600），由面板读写。
-- 首次安装（无 config.json）时默认值都是空的，面板里显示 placeholder 提示；填好并保存后再使用。
-- 面板「设置」里可改：电脑 IP / MAC / 广播地址 / SSH 端口 / SSH 用户名、模型显示名、健康检查地址、模型列表地址、API Key 文件、启动 / 停止 / 关机命令、超时时间，以及「下次启动的模型」下拉框。
-- 配置文件字段：
-  - `pc.ip`、`pc.mac`、`pc.broadcast`、`pc.ssh_port`
-  - `ssh.user`
-  - `model.name`（显示名）、`model.health_url`、`model.models_url`、`model.api_key_file`、`model.selected`
-  - `commands.start`、`commands.stop`、`commands.shutdown`
-  - `timeouts.boot`、`timeouts.model_start`、`timeouts.model_stop`
-
-## 安全说明
-
-- 面板走飞牛统一网关 `/app/pcwake`，只有登录飞牛后才能访问；POST 操作要求网关注入的 `X-Trim-Userid`。面板服务只监听 Unix Socket，不监听 TCP；`app.sock` 权限 0600，仅 root 网关（`trim_http_cgi` 以 root 运行）可连接，本机其他用户无法直连伪造身份。
-- SSH 使用专用 ed25519 密钥（`/vol1/@appdata/pcwake/keys/pc_ed25519`）；公钥通过 `setup-pc.ps1` 写入电脑。
-- 启动模型使用计划任务 S4U（不保存 Windows 密码；S4U 任务无网络登录凭据，仅本地身份）。
-- WOL 本身无认证，只在局域网使用；不要把面板暴露到公网。
-
-## 开发 / 重建
+本仓库使用 Python 3 标准库实现后端，无第三方运行依赖。
 
 ```bash
-cd pcwake
-./build.sh                         # 生成 dist/pcwake.fpk（未签名，本地调试）
-./build.sh --install-local         # 直接安装（需 sudo）
-sudo /usr/trim/bin/appcenter-cli stop pcwake
-sudo /usr/trim/bin/appcenter-cli start pcwake
+# 运行单元测试
+python3 -m unittest discover -s tests -v
+
+# 打包（本地调试未签名包 -> dist/pcwake.fpk）
+# 注意：需要在装有 fnpack 的飞牛 NAS 上执行打包脚本
+./build.sh
+
+# 导入开发者证书后打包签名包（上架 / 正式发布用）
+fnpack cert import -key ./developer.key -crt ./developer.crt
+./build.sh --sign
 ```
 
-卸载：
-
-在飞牛「应用中心 → 应用设置 → 卸载」中，会弹出向导询问如何处理应用数据：
-
-- **保留配置与密钥**（默认）：卸载后保留数据目录（配置、SSH 密钥、操作历史），重新安装后自动恢复。
-- **删除全部数据**：删除 NAS 上的整个应用数据目录（含 `config.json` 与 `keys/` 私钥），不可恢复。
-
-> 应用**升级**不会触发数据删除（升级过程中系统虽然也会调用卸载钩子，但应用会识别 `TRIM_APP_STATUS=UPGRADE` 并跳过数据清理）。
-> 卸载后如需彻底清理 Windows 电脑端：删除 `C:\ProgramData\ssh\administrators_authorized_keys`（或用户 `.ssh\authorized_keys`）里注释为 `pcwake@fnos` 的公钥行，按需删除 `C:\pcwake\` 目录与计划任务 `pcwake-basalt-start`。
-
-命令行卸载（默认保留数据）：
-
-```bash
-sudo /usr/trim/bin/appcenter-cli uninstall pcwake
-```
-
-## 安全与权限模型
-
-- **运行用户**：包专用用户 `pcwake`（`run-as: package`）。常驻 Python 服务直接以该用户运行，不使用 root、不调用 `runuser`、不 `chown` 应用目录。
-- **访问权限**：仅飞牛管理员可见、可访问（`ui/config` 的 `allUsers=false` + `control.accessPerm=readonly`，后端所有 `/api/*` 均校验 `X-Trim-Isadmin: true`）。
-- **防跨站（CSRF）**：所有 POST 请求强制要求 `Content-Type: application/json`，并校验 `Origin`/`Referer` 与 `Host` 一致；不开启任何 CORS 跨域响应头。
-- **Socket 保护**：只监听 `app.sock`（Unix Socket，权限 0660），不监听 TCP 端口；SSH 命令不经过 NAS 本地 shell，用户参数经过严格格式校验并带 `--` 分隔符。
-- **API Key 传输安全**：读取模型的 API Key 只作为 `Authorization: Bearer` 发送给你填写的模型地址；HTTP 客户端禁用环境代理，且拦截跨源重定向以防密钥外泄；远程读取 key 文件自动去除 UTF-8 BOM。
-- **隐私说明**：详见 [PRIVACY.md](PRIVACY.md)。
-
-## 文件
+## 目录结构
 
 ```
-pcwake/
-├── build.sh
-├── LICENSE / CHANGELOG.md / PRIVACY.md / .gitignore
-├── tests/test_server.py         # 标准库单元测试（python3 -m unittest discover -s tests）
-├── docs/                        # 兼容性说明、商店上架准备
+.
 ├── src/
-│   ├── manifest
-│   ├── ICON.PNG / ICON_256.PNG
-│   ├── config/{privilege,resource}
-│   ├── wizard/uninstall         # 卸载数据保留/删除向导
-│   ├── cmd/{main,install_init,install_callback,...}
+│   ├── manifest                  # 飞牛应用清单（appname=pcwake）
+│   ├── i18n/                     # 中英文名称、描述、更新日志、卸载向导文案
+│   ├── config/                   # privilege（run-as=package）与 resource
+│   ├── cmd/                      # 生命周期脚本（安装、启停、升级、卸载）
+│   ├── wizard/uninstall          # 卸载数据保留/删除向导
 │   └── app/
-│       ├── ui/config
-│       ├── ui/images/icon_{64,256}.png
-│       └── server/
-│           ├── pcwake_server.py       # 标准库 HTTP 服务（Unix Socket）
-│           ├── index.html             # 单页面板
-│           ├── setup-pc.ps1.tpl       # PC 端初始化脚本模板（运行时嵌入本机公钥）
-│           └── offline/               # OpenSSH 离线包（Win64 MSI + ZIP）与 LICENSE/NOTICE
-├── dist/pcwake.fpk
-└── backup/                      # 已配置机器的设置备份（.gitignore 排除，不进公开仓库）
+│       ├── ui/                   # 桌面入口配置与图标
+│       └── server/               # Python 后端、单页面板、PC 脚本模板、OpenSSH 离线包
+├── tests/test_server.py          # 标准库单元测试
+├── docs/                         # 兼容性说明、上架准备清单、界面截图
+├── PRIVACY.md                    # 隐私政策
+├── LICENSE                       # MIT License
+└── CHANGELOG.md                  # 版本更新记录
 ```
 
-## 许可
+## 许可与致谢
 
-MIT，见 [LICENSE](LICENSE)。
+- 本项目代码采用 [MIT License](LICENSE) 开源。
+- 内置的 OpenSSH 离线安装包来自微软 PowerShell 团队官方仓库 [PowerShell/Win32-OpenSSH](https://github.com/PowerShell/Win32-OpenSSH)。Win32-OpenSSH 项目本身采用 MIT 许可证，其分发包内的 OpenSSH 组件遵循 BSD 等许可证，原始许可文本已保留在 `src/app/server/offline/LICENSE.txt` 与 `NOTICE.txt` 中。

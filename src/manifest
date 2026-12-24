@@ -8,10 +8,9 @@ desc                  = ${common.desc}
 platform              = x86
 source                = thirdparty
 maintainer            = pcwake
-; 上架前填写真实开发者主页 / GitHub 仓库地址（取消注释）
-; maintainer_url        = https://github.com/<your-account>/pcwake
+maintainer_url        = https://github.com/MemoryPX12138/Local-Model-Start-Stopper
 distributor           = pcwake
-; distributor_url       = https://github.com/<your-account>/pcwake
+distributor_url       = https://github.com/MemoryPX12138/Local-Model-Start-Stopper
 
 ; 统一网关访问（/app/pcwake），不监听固定端口
 checkport             = false
