@@ -30,10 +30,11 @@
 
 在飞牛应用中心手动安装 `pcwake.fpk`（或使用 `appcenter-cli install-local`），装好后桌面出现 **本地模型启停器** 图标。
 
-- 应用页面：`/app/pcwake`（统一网关，需要登录飞牛）
-- 应用文件：`/vol1/@appcenter/pcwake/`
-- 数据与配置：`/vol1/@appdata/pcwake/`（`config.json`、SSH 密钥、操作记录）
-- 服务日志：`/vol1/@appdata/pcwake/info.log`
+- 应用页面：`/app/pcwake`（统一网关；**仅限飞牛管理员**登录访问，桌面入口也仅管理员可见）
+- 应用文件：应用安装卷的 `/@appcenter/pcwake/`（通过软链 `/var/apps/pcwake/target/` 访问）
+- 数据与配置：安装卷下的 `/@appdata/pcwake/`（`config.json`、SSH 密钥、操作记录；例如装在存储池 1 则为 `/vol1/@appdata/pcwake/`）
+- 服务日志：数据目录下的 `info.log`（超过 4MB 自动截断保留末尾 2MB）
+- 运行身份：专用包用户 `pcwake`（`run-as: package`），不使用 root 常驻
 
 ### 2. 在 Windows 电脑上运行初始化脚本
 
@@ -86,7 +87,11 @@
 
 ## 模型服务启停说明
 
-- 面板默认的启动/停止命令是 `C:\pcwake\start-basalt.ps1` / `C:\pcwake\stop-basalt.ps1`（可以改）。
+- 首次安装时，面板的「启动模型命令」和「停止模型命令」**默认为空**，需要你按提示填写（开关机不依赖这两个命令）。
+- 在电脑上运行过 `setup-pc.ps1` 且识别出 Basalt 后，可以直接在面板填：
+  - 启动模型命令：`powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\start-basalt.ps1`
+  - 停止模型命令：`powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\stop-basalt.ps1`（这两项也是 setup 脚本生成包装脚本的默认位置）
+- **注意**：重复运行 `setup-pc.ps1` 会重新生成 `C:\pcwake\start-basalt.ps1` 和 `stop-basalt.ps1`。脚本在覆盖前会自动备份为同目录下的 `.bak` 文件；如果你手动改过这两个脚本（例如加了代理或 HTTPS 联动），重跑前请先确认备份。
 - setup 脚本会自动寻找电脑上的模型服务目录（当前版本已内置对 Basalt 目录的识别：有 `basalt_config.json` + `bin\basalt.exe` 的目录，多个候选时按最近使用时间选），并生成这两个包装脚本：
   - `start-basalt.ps1`：通过**计划任务** `pcwake-basalt-start` 以 **S4U**（「不管用户是否登录都要运行」、不保存密码）启动该目录里自带的 `start-basalt.ps1`（守护脚本）；若目录没有自带启停脚本，则直接计划任务启动 `basalt.exe serve --config ...`。
   - `stop-basalt.ps1`：调用该目录的 `stop-basalt.ps1`（先杀守护脚本，再杀服务端口进程和 `basalt.exe`）；没有自带脚本则直接结束 `basalt` / `basalt-vision` 进程。
@@ -100,8 +105,8 @@
 Windows 11 的 `设置 → 可选功能 → OpenSSH 服务器` 或 `Add-WindowsCapability` 没反应时，用微软官方 Win32-OpenSSH 的 MSI 离线安装即可，和系统可选功能等价，装好后服务名同样是 `sshd`。
 
 - 面板「设置与 PC 端初始化」里直接下载 `OpenSSH-Win64-v10.4.0.0.msi`（推荐）或 `OpenSSH-Win64.zip`（备用）。
-- 来源：<https://github.com/PowerShell/Win32-OpenSSH/releases/tag/10.4.0.0p1-Preview>
-- SHA256：
+- 来源：<https://github.com/PowerShell/Win32-OpenSSH/releases/tag/10.4.0.0p1-Preview>（PowerShell/Win32-OpenSSH 官方 GitHub Release）
+- 许可：Win32-OpenSSH 项目本身采用 MIT 许可证；分发包内的 OpenSSH 组件遵循 BSD 等许可证。随包的 `server/offline/LICENSE.txt` 与 `server/offline/NOTICE.txt` 为原始压缩包内的许可与版权声明，请勿删除。- SHA256：
   - MSI：`788d8643464a01eb63640a2fd746f9ed23d106b5a901a35f88dc8cd40e446ac9`
   - ZIP：`b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957`
 
@@ -167,25 +172,44 @@ sudo /usr/trim/bin/appcenter-cli stop pcwake
 sudo /usr/trim/bin/appcenter-cli start pcwake
 ```
 
-卸载（数据默认保留，需要时手动删）：
+卸载：
+
+在飞牛「应用中心 → 应用设置 → 卸载」中，会弹出向导询问如何处理应用数据：
+
+- **保留配置与密钥**（默认）：卸载后保留数据目录（配置、SSH 密钥、操作历史），重新安装后自动恢复。
+- **删除全部数据**：删除 NAS 上的整个应用数据目录（含 `config.json` 与 `keys/` 私钥），不可恢复。
+
+> 应用**升级**不会触发数据删除（升级过程中系统虽然也会调用卸载钩子，但应用会识别 `TRIM_APP_STATUS=UPGRADE` 并跳过数据清理）。
+> 卸载后如需彻底清理 Windows 电脑端：删除 `C:\ProgramData\ssh\administrators_authorized_keys`（或用户 `.ssh\authorized_keys`）里注释为 `pcwake@fnos` 的公钥行，按需删除 `C:\pcwake\` 目录与计划任务 `pcwake-basalt-start`。
+
+命令行卸载（默认保留数据）：
 
 ```bash
 sudo /usr/trim/bin/appcenter-cli uninstall pcwake
-sudo rm -rf /vol1/@appdata/pcwake /vol1/@appshare/pcwake /vol1/@appconf/pcwake \
-            /vol1/@apphome/pcwake /vol1/@appmeta/pcwake /vol1/@apptemp/pcwake
 ```
+
+## 安全与权限模型
+
+- **运行用户**：包专用用户 `pcwake`（`run-as: package`）。常驻 Python 服务直接以该用户运行，不使用 root、不调用 `runuser`、不 `chown` 应用目录。
+- **访问权限**：仅飞牛管理员可见、可访问（`ui/config` 的 `allUsers=false` + `control.accessPerm=readonly`，后端所有 `/api/*` 均校验 `X-Trim-Isadmin: true`）。
+- **防跨站（CSRF）**：所有 POST 请求强制要求 `Content-Type: application/json`，并校验 `Origin`/`Referer` 与 `Host` 一致；不开启任何 CORS 跨域响应头。
+- **Socket 保护**：只监听 `app.sock`（Unix Socket，权限 0660），不监听 TCP 端口；SSH 命令不经过 NAS 本地 shell，用户参数经过严格格式校验并带 `--` 分隔符。
+- **API Key 传输安全**：读取模型的 API Key 只作为 `Authorization: Bearer` 发送给你填写的模型地址；HTTP 客户端禁用环境代理，且拦截跨源重定向以防密钥外泄；远程读取 key 文件自动去除 UTF-8 BOM。
+- **隐私说明**：详见 [PRIVACY.md](PRIVACY.md)。
 
 ## 文件
 
 ```
 pcwake/
 ├── build.sh
-├── LICENSE / CHANGELOG.md / .gitignore
+├── LICENSE / CHANGELOG.md / PRIVACY.md / .gitignore
+├── tests/test_server.py         # 标准库单元测试（python3 -m unittest discover -s tests）
 ├── docs/                        # 兼容性说明、商店上架准备
 ├── src/
 │   ├── manifest
 │   ├── ICON.PNG / ICON_256.PNG
 │   ├── config/{privilege,resource}
+│   ├── wizard/uninstall         # 卸载数据保留/删除向导
 │   ├── cmd/{main,install_init,install_callback,...}
 │   └── app/
 │       ├── ui/config
@@ -194,7 +218,7 @@ pcwake/
 │           ├── pcwake_server.py       # 标准库 HTTP 服务（Unix Socket）
 │           ├── index.html             # 单页面板
 │           ├── setup-pc.ps1.tpl       # PC 端初始化脚本模板（运行时嵌入本机公钥）
-│           └── offline/               # OpenSSH 离线包（Win64 MSI + ZIP）
+│           └── offline/               # OpenSSH 离线包（Win64 MSI + ZIP）与 LICENSE/NOTICE
 ├── dist/pcwake.fpk
 └── backup/                      # 已配置机器的设置备份（.gitignore 排除，不进公开仓库）
 ```

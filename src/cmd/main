@@ -1,138 +1,227 @@
 #!/bin/bash
-# cmd/main —— pcwake 运行控制（参数：start | stop | status）
-#
-# 约定：exit 0 = 成功 / status 运行中；exit 1 = 失败；exit 3 = status 未运行。
-# 生命周期脚本以 root 运行（run-as=root，绕开手工安装临时目录权限问题），
-# 常驻服务用 runuser 降权到包用户 pcwake。
+# cmd/main —— pcwake 运行控制（start | stop | status）
+# 运行身份：run-as=package（专用包用户 pcwake），不依赖 root 或 runuser。
+# 退出码约定：0 = 成功 / status 运行中；1 = 失败；3 = status 未运行。
 
 set -u
 
-LOG_FILE="${TRIM_PKGVAR:-/tmp}/info.log"
-PID_FILE="${TRIM_PKGVAR:-/tmp}/app.pid"
-SOCKET_PATH="${TRIM_APPDEST:-.}/app.sock"
 DATA_DIR="${TRIM_PKGVAR:-/tmp}"
-ERR_FILE="${TRIM_TEMP_LOGFILE:-/tmp/pcwake-start.err}"
+APP_DIR="${TRIM_APPDEST:-.}"
+LOG_FILE="${DATA_DIR}/info.log"
+PID_FILE="${DATA_DIR}/app.pid"
+SOCKET_PATH="${APP_DIR}/app.sock"
+ERR_FILE="${TRIM_TEMP_LOGFILE:-/dev/null}"
 APPNAME="${TRIM_APPNAME:-pcwake}"
 
-SERVER_PY="${TRIM_APPDEST}/server/pcwake_server.py"
+SERVER_PY="${APP_DIR}/server/pcwake_server.py"
 PYTHON_BIN="$(command -v python3 || echo /usr/bin/python3)"
 
 log_msg() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}" 2>/dev/null
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $*" >> "${LOG_FILE}" 2>/dev/null || true
 }
 
-check_process() {
-    local pid="$1"
-    [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null
+fail_user() {
+    log_msg "ERROR: $*"
+    if [ -n "${TRIM_TEMP_LOGFILE:-}" ] && [ "${TRIM_TEMP_LOGFILE}" != "/dev/null" ]; then
+        echo "$*" > "${TRIM_TEMP_LOGFILE}" 2>/dev/null || true
+    fi
+    exit 1
 }
 
-status_app() {
-    if [ -f "${PID_FILE}" ]; then
-        local pid
-        pid="$(head -n 1 "${PID_FILE}" 2>/dev/null | tr -d '[:space:]')"
-        if check_process "${pid}"; then
-            return 0
+rotate_log_if_big() {
+    if [ -f "${LOG_FILE}" ]; then
+        local size
+        size=$(wc -c < "${LOG_FILE}" 2>/dev/null || echo 0)
+        if [ "${size}" -gt 4194304 ] 2>/dev/null; then
+            tail -c 2097152 "${LOG_FILE}" > "${LOG_FILE}.tmp" 2>/dev/null && mv -f "${LOG_FILE}.tmp" "${LOG_FILE}" 2>/dev/null || true
         fi
-        rm -f "${PID_FILE}"
+    fi
+}
+
+# 判断进程存活（非僵尸）且确为本应用的 pcwake_server.py
+pid_matches_app() {
+    local pid="${1:-}"
+    [ -n "${pid}" ] || return 1
+    [ -d "/proc/${pid}" ] || return 1
+    local state
+    state=$(awk '{print $3}' "/proc/${pid}/stat" 2>/dev/null || echo "")
+    [ -n "${state}" ] && [ "${state}" != "Z" ] || return 1
+    if [ -r "/proc/${pid}/cmdline" ]; then
+        tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null | grep -q "pcwake_server\.py"
+        return $?
     fi
     return 1
 }
 
-launcher_prefix() {
-    if [ "$(id -u)" = "0" ] && [ -n "${TRIM_USERNAME:-}" ] && id "${TRIM_USERNAME}" >/dev/null 2>&1; then
-        echo "runuser -u ${TRIM_USERNAME} --"
-    else
-        echo ""
+read_pid() {
+    [ -r "${PID_FILE}" ] || return 1
+    local pid
+    pid=$(head -n 1 "${PID_FILE}" 2>/dev/null | tr -d '[:space:]')
+    case "${pid}" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    printf '%s' "${pid}"
+    return 0
+}
+
+socket_healthy() {
+    [ -S "${SOCKET_PATH}" ] || return 1
+    # 优先用 Python 标准库探测（避免依赖 curl 是否存在）
+    "${PYTHON_BIN}" - "${SOCKET_PATH}" <<'PY' >/dev/null 2>&1
+import socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(1.5)
+s.connect(sys.argv[1])
+s.sendall(b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+data = s.recv(128)
+s.close()
+sys.exit(0 if b"200" in data.split(b"\r\n", 1)[0] else 1)
+PY
+}
+
+status_app() {
+    local pid
+    if pid=$(read_pid) && pid_matches_app "${pid}"; then
+        return 0
     fi
+    return 1
 }
 
 start_app() {
+    rotate_log_if_big
+
     if status_app; then
-        log_msg "already running, skip start"
-        return 0
+        if socket_healthy; then
+            log_msg "already running and healthy, skip start"
+            exit 0
+        fi
+        local old_pid
+        old_pid=$(read_pid || true)
+        log_msg "process $old_pid alive but socket unhealthy; restarting"
+        [ -n "${old_pid}" ] && kill -TERM "${old_pid}" 2>/dev/null || true
+        sleep 1
+        [ -n "${old_pid}" ] && kill -KILL "${old_pid}" 2>/dev/null || true
+        rm -f "${PID_FILE}" "${SOCKET_PATH}" 2>/dev/null || true
+    else
+        # 清理残留 PID 文件与无主 socket
+        rm -f "${PID_FILE}" "${SOCKET_PATH}" 2>/dev/null || true
     fi
 
-    if [ ! -f "${SERVER_PY}" ]; then
-        echo "后端文件缺失：${SERVER_PY}" > "${ERR_FILE}"
-        log_msg "server missing: ${SERVER_PY}"
-        exit 1
-    fi
+    [ -f "${SERVER_PY}" ] || fail_user "后端文件缺失：${SERVER_PY}，请重新安装应用。"
     if [ ! -x "${PYTHON_BIN}" ]; then
-        echo "找不到 python3：${PYTHON_BIN}" > "${ERR_FILE}"
-        log_msg "python3 missing"
-        exit 1
+        fail_user "找不到 python3（${PYTHON_BIN}）。本应用需要 fnOS 系统自带 Python 3。"
     fi
 
-    mkdir -p "${DATA_DIR}" 2>/dev/null
-    rm -f "${SOCKET_PATH}" 2>/dev/null
+    mkdir -p "${DATA_DIR}/keys" "${DATA_DIR}/logs" 2>/dev/null || true
+    chmod 700 "${DATA_DIR}/keys" 2>/dev/null || true
+    cd "${APP_DIR}" 2>/dev/null || fail_user "无法进入应用目录 ${APP_DIR}"
 
-    # target 目录需要包用户可写（用于创建 app.sock）；数据目录需要包用户可写
-    if [ -n "${TRIM_USERNAME:-}" ] && id "${TRIM_USERNAME}" >/dev/null 2>&1; then
-        chown "${TRIM_USERNAME}:${TRIM_GROUPNAME:-${TRIM_USERNAME}}" "${TRIM_APPDEST}" 2>/dev/null
-        chown -R "${TRIM_USERNAME}:${TRIM_GROUPNAME:-${TRIM_USERNAME}}" "${DATA_DIR}" 2>/dev/null
+    log_msg "Starting (as $(id -un 2>/dev/null || echo pcwake)): ${PYTHON_BIN} ${SERVER_PY}"
+
+    # 通过 setsid / nohup 脱离脚本会话；$! 直接是 Python 进程 PID（中间 bash -c 用 exec 替换）
+    if command -v setsid >/dev/null 2>&1; then
+        setsid nohup env \
+            HOME="${DATA_DIR}" \
+            FN_SOCKET="${SOCKET_PATH}" \
+            FN_DATA="${DATA_DIR}" \
+            FN_APPNAME="${APPNAME}" \
+            FN_PREFIX="/app/${APPNAME}" \
+            TRIM_APPDEST="${APP_DIR}" \
+            TRIM_PKGVAR="${DATA_DIR}" \
+            TRIM_APPVER="${TRIM_APPVER:-1.0.0}" \
+            "${PYTHON_BIN}" "${SERVER_PY}" </dev/null >>"${LOG_FILE}" 2>&1 &
+        local launcher_pid=$!
+        # setsid 若已是新组长则直接 exec；否则 fork 子进程，用 PID 文件 + socket 双重确认
+        sleep 0.2
+        if ! pid_matches_app "${launcher_pid}"; then
+            launcher_pid=""
+        fi
+    else
+        nohup env \
+            HOME="${DATA_DIR}" \
+            FN_SOCKET="${SOCKET_PATH}" \
+            FN_DATA="${DATA_DIR}" \
+            FN_APPNAME="${APPNAME}" \
+            FN_PREFIX="/app/${APPNAME}" \
+            TRIM_APPDEST="${APP_DIR}" \
+            TRIM_PKGVAR="${DATA_DIR}" \
+            TRIM_APPVER="${TRIM_APPVER:-1.0.0}" \
+            "${PYTHON_BIN}" "${SERVER_PY}" </dev/null >>"${LOG_FILE}" 2>&1 &
+        local launcher_pid=$!
     fi
 
-    LAUNCH="$(launcher_prefix)"
-    log_msg "Starting (as ${TRIM_USERNAME:-current}, launcher='${LAUNCH}'): ${PYTHON_BIN} ${SERVER_PY}"
-    cd "${TRIM_APPDEST}" 2>/dev/null || true
-    # shellcheck disable=SC2086
-    ${LAUNCH} env \
-        HOME="${DATA_DIR}" \
-        FN_SOCKET="${SOCKET_PATH}" \
-        FN_DATA="${DATA_DIR}" \
-        FN_APPNAME="${APPNAME}" \
-        FN_PREFIX="/app/${APPNAME}" \
-        TRIM_APPDEST="${TRIM_APPDEST:-}" \
-        TRIM_PKGVAR="${DATA_DIR}" \
-        TRIM_APPVER="${TRIM_APPVER:-0.1.0}" \
-        bash -c "exec '${PYTHON_BIN}' '${SERVER_PY}'" >> "${LOG_FILE}" 2>&1 &
-    local pid=$!
-    echo "${pid}" > "${PID_FILE}"
+    # 找到当前运行本服务脚本的真实 PID（匹配 APP_DIR/server/pcwake_server.py）
+    find_server_pid() {
+        local p cwd_line
+        for p in /proc/[0-9]*; do
+            local cmd
+            cmd=$(tr '\0' ' ' < "${p}/cmdline" 2>/dev/null || echo "")
+            case "${cmd}" in
+                *"${SERVER_PY}"*)
+                    printf '%s' "${p#/proc/}"
+                    return 0
+                    ;;
+            esac
+        done
+        return 1
+    }
 
-    # 健康检查：socket 出现即可用；失败时明确报错
-    local i=0
-    while [ "${i}" -lt 20 ]; do
-        if [ -S "${SOCKET_PATH}" ]; then
-            log_msg "socket ready after $((i * 500))ms, pid=${pid}"
-            return 0
+    local i=0 found_pid=""
+    while [ "${i}" -lt 30 ]; do
+        found_pid=$(find_server_pid || true)
+        if [ -n "${found_pid}" ] && [ -S "${SOCKET_PATH}" ] && socket_healthy; then
+            echo "${found_pid}" > "${PID_FILE}" 2>/dev/null || true
+            chmod 600 "${PID_FILE}" 2>/dev/null || true
+            log_msg "ready after $((i * 300))ms, pid=${found_pid}"
+            exit 0
         fi
-        if ! check_process "${pid}"; then
-            rm -f "${PID_FILE}"
-            log_msg "process exited during startup, see ${LOG_FILE}"
-            echo "后端启动后立即退出，请查看 ${LOG_FILE}。" > "${ERR_FILE}"
-            exit 1
-        fi
-        sleep 0.5
+        sleep 0.3
         i=$((i + 1))
     done
 
-    echo "后端 10 秒内未就绪（socket ${SOCKET_PATH} 未创建），请查看 ${LOG_FILE}。" > "${ERR_FILE}"
-    log_msg "startup timeout"
-    exit 1
+    # 启动失败兜底清理
+    found_pid=$(find_server_pid || true)
+    if [ -n "${found_pid}" ]; then
+        kill -TERM "${found_pid}" 2>/dev/null || true
+        sleep 1
+        kill -KILL "${found_pid}" 2>/dev/null || true
+    fi
+    rm -f "${PID_FILE}" "${SOCKET_PATH}" 2>/dev/null || true
+    fail_user "服务启动失败：9 秒内健康检查未通过（socket ${SOCKET_PATH}）。请查看日志 ${LOG_FILE}（常见原因：Python 不可用或目录权限异常）。"
 }
 
 stop_app() {
     log_msg "Stopping ..."
-    if [ -f "${PID_FILE}" ]; then
-        local pid
-        pid="$(head -n 1 "${PID_FILE}" 2>/dev/null | tr -d '[:space:]')"
-        if check_process "${pid}"; then
-            kill -TERM "${pid}" 2>/dev/null
+    local pid=""
+    if pid=$(read_pid); then
+        if pid_matches_app "${pid}"; then
+            kill -TERM "${pid}" 2>/dev/null || true
             local i=0
-            while check_process "${pid}" && [ "${i}" -lt 10 ]; do
-                sleep 1
+            while pid_matches_app "${pid}" && [ "${i}" -lt 20 ]; do
+                sleep 0.5
                 i=$((i + 1))
             done
-            if check_process "${pid}"; then
+            if pid_matches_app "${pid}"; then
                 log_msg "force kill ${pid}"
-                kill -KILL "${pid}" 2>/dev/null
+                kill -KILL "${pid}" 2>/dev/null || true
             fi
         fi
-        rm -f "${PID_FILE}"
+    else
+        # 无 PID 文件时，按进程特征兜底清理本应用残留进程
+        for p in /proc/[0-9]*; do
+            local cmd
+            cmd=$(tr '\0' ' ' < "${p}/cmdline" 2>/dev/null || echo "")
+            case "${cmd}" in
+                *"${SERVER_PY}"*)
+                    local npid="${p#/proc/}"
+                    [ "${npid}" != "$$" ] && kill -TERM "${npid}" 2>/dev/null || true
+                    ;;
+            esac
+        done
     fi
-    rm -f "${SOCKET_PATH}" 2>/dev/null
+    rm -f "${PID_FILE}" "${SOCKET_PATH}" 2>/dev/null || true
     log_msg "stopped"
-    return 0
+    exit 0
 }
 
 case "${1:-}" in
@@ -145,7 +234,7 @@ case "${1:-}" in
         exit 3
         ;;
     *)
-        echo "unknown command: ${1:-<empty>}" > "${ERR_FILE}"
+        echo "unknown command: ${1:-<empty>}" >&2
         exit 1
         ;;
 esac

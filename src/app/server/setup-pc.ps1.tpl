@@ -387,6 +387,16 @@ if ($script -and (Test-Path $script)) { & $script }
 else { Get-Process -Name basalt,basalt-vision -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }
 '@
 
+# 覆盖前备份用户已存在的自定义启停脚本（例如改过 Caddy/代理等联动时）
+foreach ($f in @($startScript, $stopScript)) {
+    if (Test-Path $f) {
+        try {
+            Copy-Item -Path $f -Destination ($f + '.bak') -Force
+            Info ("已备份原有脚本到 " + $f + ".bak")
+        } catch { Warn ("备份原有脚本失败：" + $_.Exception.Message) }
+    }
+}
+
 if ($hasSup -or ($basaltExe -and $basaltConfig)) {
     if ($hasSup) {
         if ($supPs -and (Test-Path $supPs)) {
@@ -417,24 +427,30 @@ if ($hasSup -or ($basaltExe -and $basaltConfig)) {
     } catch { Warn ("生成启停脚本失败：" + $_.Exception.Message) }
 } else {
     $startContent = @'
-# 启动 Basalt 本地模型服务（由 pcwake 生成，但未自动找到 Basalt）
-# 请把下面改成你的实际启动方式；注意必须用计划任务/分离方式启动，不能在前台阻塞。
+# pcwake 启动脚本模板：setup-pc.ps1 未自动找到 Basalt 目录
+# 请把下面的路径改成你的实际程序与配置；如果用的是其他推理引擎，
+# 也可以直接在飞牛面板的「启动模型命令」里填写你自己的 SSH 启动命令。
 $ErrorActionPreference = 'Stop'
 $exe = 'C:\path\to\basalt.exe'
 $cfg = 'C:\path\to\basalt_config.json'
+if (-not (Test-Path $exe)) { Write-Host ("未配置可执行文件路径，请先编辑此脚本: " + $exe); exit 1 }
 $taskName = 'pcwake-basalt-start'
 $action = New-ScheduledTaskAction -Execute $exe -Argument ('serve --config "' + $cfg + '"') -WorkingDirectory (Split-Path -Parent $cfg)
 $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddYears(5)
 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = New-ScheduledTaskPrincipal -UserId $me -LogonType S4U -RunLevel Limited
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
+try {
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Force -ErrorAction Stop | Out-Null
+} catch {
+    if (-not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) { throw }
+}
 Start-ScheduledTask -TaskName $taskName
 '@
     $stopContent = $stopTpl.Replace('__STOP_SCRIPT__', '')
     try {
         Set-Content -Path $startScript -Value $startContent -Encoding UTF8
         Set-Content -Path $stopScript -Value $stopContent -Encoding UTF8
-        Warn "没有自动找到 Basalt：已生成占位脚本，请修改 C:\pcwake\start-basalt.ps1"
+        Warn "没有自动找到 Basalt：已生成模板脚本（未配置路径前会明确报错退出），可编辑 C:\pcwake\start-basalt.ps1 或直接在面板填写启动命令"
     } catch {}
 }
 

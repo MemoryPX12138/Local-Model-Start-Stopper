@@ -1,9 +1,17 @@
 [common]
 display_name="Local Model Start-Stopper"
-desc="<p>Control panel for a Windows PC and a local model server on fnOS: wake or shut down a Windows PC on your LAN with one click, and start or stop a local model server. WOL + SSH, live status, real-time model list and model selection.</p>"
-changelog="1.0.0: first stable release. One-click power on/off and model start/stop for Windows PCs; WOL + SSH; unattended S4U scheduled-task model startup; live model list and next-start model selection; live PC/SSH/model status; in-panel configuration, setup script and offline OpenSSH packages; Windows-only (other engines and platforms planned for the next major version)."
+desc="<p>Control panel for a Windows PC and a local model server on fnOS: wake or shut down a Windows PC on your LAN with one click, and start or stop a local model server. WOL + SSH, live status, real-time model list and model selection. Admin only; target PC must run Windows 10/11. Model list/load features are verified with Basalt.</p>"
+changelog="1.0.0 first stable release: one-click Windows PC power on/off and local model start/stop (WOL + SSH), unattended S4U scheduled-task startup, live model list and next-start model selection, real-time status, PC setup script generator and offline OpenSSH packages. Runs as a dedicated package user (run-as=package), admin-only access with CSRF protection; fixes model selection persistence on settings save, unloaded model state handling, GBK remote output decoding, and post-reboot scheduled task identity."
 maintainer="pcwake"
 distributor="pcwake"
 
 [entry]
 title="Local Model Start-Stopper"
+desc="Remote power and local model start/stop panel (Windows)"
+
+[uninstall]
+stepTitle="Uninstall Local Model Start-Stopper"
+helpText="Choose what to do with the app configuration, SSH keys and action history stored on this NAS. Upgrading the app never deletes them."
+label="App data"
+option1Label="Keep configuration and keys (recommended)"
+option2Label="Delete all data (irreversible; also remove the NAS public key on the PC if no longer needed)"

@@ -1,3 +1,16 @@
 #!/bin/bash
+# cmd/upgrade_callback —— 升级后保留并加固现有数据权限（包用户身份运行）
 set -u
+VAR="${TRIM_PKGVAR:-}"
+if [ -n "${VAR}" ] && [ -d "${VAR}" ]; then
+    chmod 700 "${VAR}" "${VAR}/keys" 2>/dev/null || true
+    for f in config.json history.json actions.log known_hosts models_cache.json; do
+        [ -f "${VAR}/${f}" ] && chmod 600 "${VAR}/${f}" 2>/dev/null || true
+    done
+    for f in "${VAR}"/keys/*; do
+        [ -f "${f}" ] && chmod 600 "${f}" 2>/dev/null || true
+    done
+    echo "$(date '+%F %T') upgraded to ${TRIM_APPVER:-} from ${TRIM_OLD_APPVER:-}; data preserved" >> "${VAR}/install.log" 2>/dev/null || true
+    chmod 600 "${VAR}/install.log" 2>/dev/null || true
+fi
 exit 0

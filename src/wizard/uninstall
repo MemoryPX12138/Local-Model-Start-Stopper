@@ -1,0 +1,21 @@
+[
+    {
+        "stepTitle": "${uninstall.stepTitle}",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "${uninstall.helpText}"
+            },
+            {
+                "type": "radio",
+                "field": "wizard_delete_data",
+                "label": "${uninstall.label}",
+                "initValue": "false",
+                "options": [
+                    { "label": "${uninstall.option1Label}", "value": "false" },
+                    { "label": "${uninstall.option2Label}", "value": "true" }
+                ]
+            }
+        ]
+    }
+]

@@ -5,12 +5,13 @@ appname               = pcwake
 version               = 1.0.0
 display_name          = ${common.display_name}
 desc                  = ${common.desc}
-platform              = all
+platform              = x86
 source                = thirdparty
 maintainer            = pcwake
-maintainer_url        = https://developer.fnnas.com/
+; 上架前填写真实开发者主页 / GitHub 仓库地址（取消注释）
+; maintainer_url        = https://github.com/<your-account>/pcwake
 distributor           = pcwake
-distributor_url       = https://developer.fnnas.com/
+; distributor_url       = https://github.com/<your-account>/pcwake
 
 ; 统一网关访问（/app/pcwake），不监听固定端口
 checkport             = false
@@ -19,7 +20,7 @@ ctl_stop              = true
 desktop_uidir         = ui
 desktop_applaunchname = pcwake.main
 
-; 统一网关需要 fnOS 1.1.3100+
-os_min_version        = 1.1.3100
+; 统一网关 + 包用户运行 + i18n（已在 fnOS 1.2.1202 实测）
+os_min_version        = 1.2.1202
 
 changelog             = ${common.changelog}

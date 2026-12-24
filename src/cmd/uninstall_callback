@@ -1,6 +1,28 @@
 #!/bin/bash
-# cmd/uninstall_callback —— 清理 socket / pid（数据目录由应用中心按用户选择保留）
+# cmd/uninstall_callback —— 卸载后处理
+# 关键：fnOS 官方升级链路也会调用 uninstall_init / uninstall_callback（TRIM_APP_STATUS=UPGRADE），
+# 只有在非升级的真实卸载中且用户选择删除数据时，才清理 TRIM_PKGVAR。
 set -u
-rm -f "${TRIM_APPDEST:-/nonexistent}/app.sock" 2>/dev/null
-rm -f "${TRIM_PKGVAR:-/tmp}/app.pid" 2>/dev/null
+
+VAR="${TRIM_PKGVAR:-}"
+APP_DIR="${TRIM_APPDEST:-/nonexistent}"
+
+rm -f "${APP_DIR}/app.sock" 2>/dev/null || true
+
+if [ -z "${VAR}" ] || [ "${VAR}" = "/" ] || [ "${VAR}" = "/tmp" ]; then
+    exit 0
+fi
+
+if [ "${TRIM_APP_STATUS:-}" = "UPGRADE" ]; then
+    # 升级流程：只清理运行时 socket/pid，保留全部用户配置、密钥与历史
+    rm -f "${VAR}/app.pid" 2>/dev/null || true
+    exit 0
+fi
+
+DELETE_CHOICE="${wizard_delete_data:-false}"
+if [ "${DELETE_CHOICE}" = "true" ] || [ "${DELETE_CHOICE}" = "delete" ]; then
+    # 删除数据目录内容并尽量移除目录本身
+    rm -rf "${VAR}" 2>/dev/null || rm -rf "${VAR:?}"/* "${VAR:?}"/.[!.]* 2>/dev/null || true
+fi
+
 exit 0

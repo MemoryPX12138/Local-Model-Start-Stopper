@@ -71,6 +71,7 @@
   .badge.bad { color: var(--red); }
   .badge.muted { color: #94a3b8; }
   .meta { color: var(--muted); font-size: 12px; margin-top: 8px; word-break: break-all; line-height: 1.5; }
+  .field-hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-top: 4px; word-break: break-all; }
   .model-picker { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
   .model-picker > label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
   .model-picker-row { display: flex; gap: 8px; align-items: center; }
@@ -256,14 +257,14 @@
   <details class="settings" id="settings">
     <summary>设置与 PC 端初始化</summary>
     <div class="settings-body">
-      <div class="platform-note">本面板为 <b>Windows 版</b>：电脑端仅支持 Windows 10 / 11（WOL + OpenSSH）。Linux / 其他系统电脑端未测试，不在支持范围内。</div>
+      <div class="platform-note">本面板为 <b>Windows 版</b>（仅飞牛管理员可见/可操作）：电脑端仅支持 Windows 10 / 11（WOL + OpenSSH），Linux 端不在支持范围。开关机不限推理引擎；模型列表/切换功能已验证于 Basalt。</div>
       <div class="section-title">首次使用（Windows 电脑端）</div>
       <ol class="steps">
         <li>下载 <a class="dl" id="setupLink" href="#" target="_blank" rel="noopener">setup-pc.ps1</a>，在电脑上「以管理员身份运行 PowerShell」执行：<code>powershell -ExecutionPolicy Bypass -File .\setup-pc.ps1</code>（会开启 OpenSSH、写入本机公钥、关闭快速启动、设置网卡 WOL，并尝试生成本地模型服务启停脚本）。</li>
         <li>如果 Windows「可选功能」里装 OpenSSH 没反应：下载 <a class="dl" id="msiLink" href="#" target="_blank" rel="noopener">OpenSSH 离线安装包 (MSI)</a>（备用 <a class="dl" id="zipLink" href="#" target="_blank" rel="noopener">ZIP</a>），和 <code>setup-pc.ps1</code> 放到同一个文件夹（或「下载」文件夹），再运行 setup 脚本，它会自动安装。</li>
         <li>重启进 BIOS 开启网络唤醒（不同主板叫法不同）：<code>Wake on LAN</code> / <code>Power On By PCI-E</code> / <code>Resume by LAN</code> 设为 Enabled，并关闭 <code>ErP Ready</code> / 深度睡眠；确认板载网卡 Enabled，<code>F10</code> 保存。用有线网口，关机后网口灯应仍亮。</li>
         <li>电脑开机后，把 setup 脚本最后显示的「SSH 用户」填到下方 <code>SSH 用户名</code> 并点「保存设置」；再点「读取电脑信息」自动补 MAC，确认后保存。</li>
-        <li>setup 脚本会尝试自动识别本机的模型服务目录并生成 <code>C:\pcwake</code> 下的启停脚本（当前版本已内置对 Basalt 目录的识别：<code>basalt_config.json</code> / <code>bin\basalt.exe</code>；若你的推理引擎不同，或识别错了目录，可直接修改这两个脚本，或在下面直接填写启动/停止命令）。</li>
+        <li>setup 脚本会尝试自动识别本机的模型服务目录并生成 <code>C:\pcwake</code> 下的启停脚本（当前版本已内置对 Basalt 目录的识别：<code>basalt_config.json</code> / <code>bin\basalt.exe</code>；若你的推理引擎不同，或识别错了目录，可直接修改这两个脚本，或在下面直接填写启动/停止命令）。<b>注意：重复运行 setup 会覆盖这两个脚本，手动改过请先备份。</b></li>
         <li>最后做一次验证：电脑关机 → 点「开机」；启动模型 → 点「启动模型」；关闭 → 点「关闭模型」「关机」。</li>
       </ol>
 
@@ -282,8 +283,8 @@
 
       <div class="section-title">命令（通过 SSH 在电脑上执行）</div>
       <div class="form-grid">
-        <div class="field full"><label>启动模型命令（必须分离/后台启动，不能阻塞）</label><textarea id="f_cmd_start" placeholder="你的SSH启动模型命令（不会设置可以让AI辅助设置）"></textarea></div>
-        <div class="field full"><label>停止模型命令</label><textarea id="f_cmd_stop" placeholder="你的SSH关闭模型命令（不会设置可以让AI辅助设置）"></textarea></div>
+        <div class="field full"><label>启动模型命令（必须分离/后台启动，不能阻塞）</label><textarea id="f_cmd_start" placeholder="你的SSH启动模型命令（不会设置可以让AI辅助设置）"></textarea><div class="field-hint">首次使用这两项默认为空，需自行填写。运行过 setup-pc.ps1 且识别了 Basalt 后，通常可填：<code>powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\start-basalt.ps1</code></div></div>
+        <div class="field full"><label>停止模型命令</label><textarea id="f_cmd_stop" placeholder="你的SSH关闭模型命令（不会设置可以让AI辅助设置）"></textarea><div class="field-hint">对应上面的包装脚本：<code>powershell -NoProfile -ExecutionPolicy Bypass -File C:\pcwake\stop-basalt.ps1</code>（其他引擎可改为你自己的启停命令）</div></div>
         <div class="field full"><label>关机命令</label><input id="f_cmd_shutdown" placeholder="shutdown /s /t 0"></div>
       </div>
 
@@ -327,6 +328,7 @@
   var BASE = basePath();
   var $ = function (id) { return document.getElementById(id); };
   var state = null;
+  var lastConfig = null;
   var polling = false;
   var ACTION_LABEL = {
     wake: "开机",
@@ -527,6 +529,7 @@
     try {
       var r = await api("api/config");
       var c = r.config;
+      lastConfig = c;
       $("f_pc_ip").value = c.pc.ip || "";
       $("f_pc_mac").value = c.pc.mac || "";
       $("f_pc_broadcast").value = c.pc.broadcast || "";
@@ -578,7 +581,8 @@
         name: field("f_model_name").trim(),
         health_url: field("f_health_url").trim(),
         models_url: field("f_models_url").trim(),
-        api_key_file: field("f_api_key_file").trim()
+        api_key_file: field("f_api_key_file").trim(),
+        selected: (state && typeof state.selected_model === "string") ? state.selected_model : ((lastConfig && lastConfig.model && lastConfig.model.selected) || "")
       },
       commands: {
         start: field("f_cmd_start").trim(),

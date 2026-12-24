@@ -1,11 +1,14 @@
 #!/bin/bash
-# cmd/install_init —— 安装前检查
+# cmd/install_init —— 安装前检查（包用户身份运行，兼容安装与升级流程）
 set -u
-LOG="${TRIM_PKGVAR:-/tmp}/install.log"
-mkdir -p "$(dirname "${LOG}")" 2>/dev/null
-{
-    echo "==== $(date '+%F %T') install_init ===="
-    echo "app=${TRIM_APPNAME:-} ver=${TRIM_APPVER:-} dest=${TRIM_APPDEST:-} var=${TRIM_PKGVAR:-} user=${TRIM_USERNAME:-} group=${TRIM_GROUPNAME:-}"
-    echo "arch=${TRIM_SYS_ARCH:-} sysver=${TRIM_SYS_VERSION:-}"
-} >> "${LOG}" 2>&1
+VAR="${TRIM_PKGVAR:-}"
+if [ -n "${VAR}" ]; then
+    mkdir -p "${VAR}" 2>/dev/null || true
+    {
+        echo "==== $(date '+%F %T') install_init ===="
+        echo "app=${TRIM_APPNAME:-} ver=${TRIM_APPVER:-} old=${TRIM_OLD_APPVER:-} status=${TRIM_APP_STATUS:-} uid=$(id -u 2>/dev/null || echo '?')"
+        echo "arch=$(uname -m 2>/dev/null || echo '?') sysver=${TRIM_SYS_VERSION:-}"
+    } >> "${VAR}/install.log" 2>/dev/null || true
+    chmod 600 "${VAR}/install.log" 2>/dev/null || true
+fi
 exit 0

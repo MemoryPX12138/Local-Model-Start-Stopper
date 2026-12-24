@@ -1,3 +1,9 @@
 #!/bin/bash
+# cmd/upgrade_init —— 升级前记录（包用户身份运行）
 set -u
+VAR="${TRIM_PKGVAR:-}"
+if [ -n "${VAR}" ] && [ -d "${VAR}" ]; then
+    echo "==== $(date '+%F %T') upgrade_init from ${TRIM_OLD_APPVER:-?} to ${TRIM_APPVER:-?} ====" >> "${VAR}/install.log" 2>/dev/null || true
+    chmod 600 "${VAR}/install.log" 2>/dev/null || true
+fi
 exit 0

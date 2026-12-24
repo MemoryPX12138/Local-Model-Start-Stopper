@@ -27,6 +27,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler
@@ -38,7 +39,7 @@ APPDEST = os.environ.get("TRIM_APPDEST") or os.path.dirname(
 )
 SOCKET_PATH = os.environ.get("FN_SOCKET") or os.path.join(APPDEST, "app.sock")
 DATA_DIR = os.environ.get("FN_DATA") or os.environ.get("TRIM_PKGVAR") or "/tmp"
-VERSION = os.environ.get("TRIM_APPVER") or "0.1.0"
+VERSION = os.environ.get("TRIM_APPVER") or "1.0.0"
 
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
 INDEX_HTML_PATH = os.path.join(SERVER_DIR, "index.html")
@@ -99,6 +100,7 @@ STATE = {
 IDENTITY_UID = "X-Trim-Userid"
 IDENTITY_USER = "X-Trim-Username"
 IDENTITY_ADMIN = "X-Trim-Isadmin"
+MAX_POST_BYTES = 262144
 
 
 # ───────────────────────────── 配置 ─────────────────────────────
@@ -164,8 +166,13 @@ def normalize_config(raw):
 
     ssh = cfg["ssh"]
     ssh["user"] = str(ssh.get("user") or "").strip()
-    if ssh["user"] and re.search(r"[\x00-\x1f\x7f]", ssh["user"]):
-        raise ValueError("SSH 用户名含控制字符")
+    if ssh["user"]:
+        if len(ssh["user"]) > 64:
+            raise ValueError("SSH 用户名过长（最多 64 个字符）")
+        if ssh["user"].startswith("-"):
+            raise ValueError("SSH 用户名不能以连字符 - 开头")
+        if not re.fullmatch(r"[A-Za-z0-9_.\u0080-\uffff][A-Za-z0-9_.\- \u0080-\uffff]*", ssh["user"]):
+            raise ValueError("SSH 用户名格式不正确（仅允许中英文、数字、点、下划线、连字符和内部空格）")
 
     model = cfg["model"]
     model["name"] = str(model.get("name") or "").strip()
@@ -267,11 +274,26 @@ ONLINE_PORTS = (445, 3389, 135, 139)
 def probe_pc_online(cfg, timeout=0.7):
     """判断电脑是否在线：除 SSH / 模型端口外，也探测 Windows 常见端口（SMB 445、RDP 3389、RPC 135、NetBIOS 139）。
     电脑开机但 sshd 没启动时，SSH 端口连不上，但这些端口能证明它已经开机。"""
-    ports = [cfg["pc"]["ssh_port"], 8081] + list(ONLINE_PORTS)
+    ip = cfg["pc"]["ip"]
+    model_port = 8081
+    for u in (cfg["model"].get("health_url") or "", cfg["model"].get("models_url") or ""):
+        if u:
+            try:
+                pu = urllib.parse.urlsplit(u)
+                model_port = pu.port or (443 if pu.scheme == "https" else 80)
+                break
+            except Exception:
+                pass
+    ports = []
+    for p in [cfg["pc"]["ssh_port"], model_port] + list(ONLINE_PORTS):
+        if p not in ports:
+            ports.append(p)
 
     def one(port):
+        if not ip:
+            return False
         try:
-            return tcp_open(cfg["pc"]["ip"], port, timeout)
+            return tcp_open(ip, port, timeout)
         except Exception:
             return False
 
@@ -281,11 +303,32 @@ def probe_pc_online(cfg, timeout=0.7):
             "ports": {str(p): ok for p, ok in zip(ports, res)}}
 
 
+def _origin_tuple(url):
+    u = urllib.parse.urlsplit(url)
+    scheme = (u.scheme or "http").lower()
+    port = u.port or (443 if scheme == "https" else 80)
+    return (scheme, (u.hostname or "").lower(), port)
+
+
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """只允许同协议/主机/端口的重定向，避免把 Authorization 头泄露给第三方地址。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if _origin_tuple(newurl) != _origin_tuple(req.full_url):
+            raise urllib.error.HTTPError(req.full_url, code, "cross-origin redirect blocked", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+HTTP_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _SameOriginRedirectHandler())
+
+
 def http_get(url, timeout=1.4):
     """返回 (http_status, body_text)；连接失败返回 (None, '')。"""
+    if not url:
+        return None, ""
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "pcwake/" + VERSION})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with HTTP_OPENER.open(req, timeout=timeout) as resp:
             body = resp.read(131072).decode("utf-8", "replace")
             return resp.status, body
     except urllib.error.HTTPError as exc:
@@ -360,22 +403,25 @@ def probe_model(cfg):
                 loaded = data["load"].get("loaded")
             if loaded is None:
                 loaded = data.get("ready")
-        if loaded is True:
+        loading_flag = data.get("loading") if isinstance(data, dict) else None
+        if loaded is True and not loading_flag:
             return result("ready", True, 100, "")
-        if loaded is False or pct is not None:
+        if loading_flag:
+            return result("loading", False, pct, "")
+        if loaded is False:
+            return result("stopped", False, None, "")
+        if pct is not None:
             return result("loading", False, pct, "")
         # /health 没给出 loaded 字段时，退回 /v1/models
-        mcode, mbody = http_get(cfg["model"]["models_url"], 1.4)
-        if mcode == 200:
-            try:
-                ids = [m.get("id") for m in (json.loads(mbody).get("data") or []) if isinstance(m, dict)]
-            except Exception:
-                ids = []
-            if ids:
+        mres = fetch_models(cfg, timeout=1.2)
+        models = mres.get("models") or []
+        if mres.get("ok"):
+            loaded_ids = [m["id"] for m in models if str(m.get("status") or "").lower() in ("loaded", "running", "ready")]
+            if loaded_ids:
                 return result("ready", True, 100,
-                              "models: " + ", ".join(str(x) for x in ids),
-                              loaded_model or (ids[0] if len(ids) == 1 else None))
-        return result("loading", False, pct, "")
+                              "models: " + ", ".join(str(x) for x in loaded_ids),
+                              loaded_model or (loaded_ids[0] if len(loaded_ids) == 1 else None))
+        return result("unknown", False, pct, "")
 
     return result("unknown", False, pct, "HTTP %s" % code)
 
@@ -399,7 +445,7 @@ def http_request(url, method="GET", payload=None, token="", timeout=1.5):
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with HTTP_OPENER.open(req, timeout=timeout) as resp:
             return resp.status, resp.read(262144).decode("utf-8", "replace"), ""
     except urllib.error.HTTPError as exc:
         try:
@@ -420,13 +466,13 @@ def api_base(cfg):
 def _remote_text(cfg, path):
     """通过 SSH 读取电脑上的一个文本文件（用 cmd 的 type，避免 PowerShell 引号嵌套）。"""
     path = (path or "").strip()
-    if not path or '"' in path or "\n" in path or "\r" in path:
+    if not path or '"' in path or "&" in path or "^" in path or "\n" in path or "\r" in path:
         return ""
     rc, out, err = ssh_run(cfg, 'type "' + path + '"', 10)
     if rc != 0:
         return ""
     for line in (out or "").splitlines():
-        line = line.strip()
+        line = line.lstrip("\ufeff").strip()
         if line:
             return line
     return ""
@@ -444,22 +490,25 @@ def _key_file_from_process(cfg):
 
 
 def ensure_api_key(cfg, force=False):
-    """取 Basalt 的 API Key（缓存 5 分钟）；配置为空时从运行中 basalt.exe 的命令行找 --api-key-file。"""
+    """取模型服务的 API Key（按配置路径缓存 5 分钟）；配置为空时从运行中进程命令行探测 --api-key-file。"""
+    configured = (cfg["model"].get("api_key_file") or "").strip()
+    now = time.time()
     with KEY_LOCK:
-        now = time.time()
+        if KEY_STATE.get("configured") != configured:
+            KEY_STATE.update(key="", configured=configured, ts=0.0, fail_ts=0.0)
         if not force and KEY_STATE["key"] and now - KEY_STATE["ts"] < 300:
             return KEY_STATE["key"]
         if not force and KEY_STATE["fail_ts"] and now - KEY_STATE["fail_ts"] < 30:
-            return KEY_STATE["key"]
-        path = (cfg["model"].get("api_key_file") or "").strip()
-        if not path:
-            path = _key_file_from_process(cfg)
-        key = _remote_text(cfg, path) if path else ""
+            return ""
+
+    path = configured or _key_file_from_process(cfg)
+    key = _remote_text(cfg, path) if path else ""
+    with KEY_LOCK:
         if key:
-            KEY_STATE.update(key=key, path=path, ts=now, fail_ts=0.0)
+            KEY_STATE.update(key=key, path=path, configured=configured, ts=time.time(), fail_ts=0.0)
         else:
-            KEY_STATE.update(fail_ts=now, path=path)
-        return KEY_STATE["key"]
+            KEY_STATE.update(key="", path=path, configured=configured, ts=0.0, fail_ts=time.time())
+        return key
 
 
 def parse_models(data):
@@ -508,7 +557,12 @@ def save_models_cache(models):
         tmp = MODELS_CACHE_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"ts": now, "models": models}, f, ensure_ascii=False)
+        os.chmod(tmp, 0o600)
         os.replace(tmp, MODELS_CACHE_PATH)
+        try:
+            os.chmod(MODELS_CACHE_PATH, 0o600)
+        except OSError:
+            pass
     except Exception:
         pass
 
@@ -636,6 +690,7 @@ def ssh_run(cfg, remote_cmd, timeout=20):
         "-o", "ServerAliveInterval=5",
         "-o", "ServerAliveCountMax=2",
         "-o", "LogLevel=ERROR",
+        "--",
         "%s@%s" % (user, host),
         remote_cmd,
     ]
@@ -671,7 +726,9 @@ def append_history(entry):
         tmp = HISTORY_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(hist, f, ensure_ascii=False, indent=2)
+        os.chmod(tmp, 0o600)
         os.replace(tmp, HISTORY_PATH)
+        os.chmod(HISTORY_PATH, 0o600)
     except Exception:
         pass
     try:
@@ -680,6 +737,7 @@ def append_history(entry):
                 entry.get("time", ""), entry.get("action", ""),
                 "OK" if entry.get("ok") else "FAIL", entry.get("message", ""),
             ))
+        os.chmod(ACTION_LOG_PATH, 0o600)
     except Exception:
         pass
 
@@ -848,17 +906,19 @@ def _do_start_model(cfg):
             return False, "启动命令 25 秒未返回。请用分离方式启动（计划任务），不要在前台阻塞 SSH。"
         if rc != 0:
             return False, "启动命令失败（rc=%s）：%s" % (rc, (err or out or "无输出")[:500])
-        set_progress("启动命令已执行，等待模型端口…")
-        # 等端口/健康接口起来（503 也算服务已起，模型在加载）
+        set_progress("启动命令已执行，等待模型服务接口…")
+        # 早期服务就绪预算：取 model_start 超时的一半，夹在 45～180 秒之间（不再写死 45 秒）
+        early_budget = max(45, min(180, int(cfg["timeouts"]["model_start"]) // 2))
         t0 = time.time()
         port_up = False
-        while time.time() - t0 < 45:
-            if probe_model(cfg)["state"] in ("ready", "loading"):
+        while time.time() - t0 < early_budget:
+            st_m = probe_model(cfg)
+            if st_m["state"] in ("ready", "loading", "stopped", "unknown"):
                 port_up = True
                 break
             time.sleep(1.5)
         if not port_up:
-            return False, "启动命令已执行，但 45 秒内未检测到模型端口（%s）。请检查启动脚本、模型服务路径与日志。" % cfg["model"]["health_url"]
+            return False, "启动命令已执行，但 %d 秒内未检测到模型服务接口（%s）。请检查启动脚本、模型服务路径与日志。" % (early_budget, cfg["model"]["health_url"])
     else:
         set_progress("模型服务正在加载…")
 
@@ -907,12 +967,17 @@ def _do_stop_model(cfg):
         return False, "未配置停止命令"
     set_progress("正在通过 SSH 停止模型服务…")
     rc, out, err = ssh_run(cfg, cmd, 25)
+    if rc == 124:
+        return False, "停止命令 25 秒未返回。请确认停止脚本不会阻塞 SSH。"
     deadline = time.time() + int(cfg["timeouts"]["model_stop"])
     while time.time() < deadline:
-        if probe_model(cfg)["state"] == "unreachable":
+        m = probe_model(cfg)
+        if m["state"] == "unreachable":
             return True, "模型服务已停止"
+        if m["state"] == "stopped":
+            return True, "模型已卸载（服务保持运行）" if rc == 0 else "模型已停止"
         time.sleep(1)
-    return False, "停止命令已执行（rc=%s），但模型端口仍可访问：%s" % (rc, (err or out or "无输出")[:300])
+    return False, "停止命令已执行（rc=%s），但模型仍在运行：%s" % (rc, (err or out or "无输出")[:300])
 
 
 def _do_start_all(cfg):
@@ -924,7 +989,8 @@ def _do_start_all(cfg):
 
 
 def _do_stop_all(cfg):
-    if probe_model(cfg)["state"] != "unreachable":
+    m = probe_model(cfg)
+    if m["state"] not in ("unreachable", "stopped"):
         ok, msg = _do_stop_model(cfg)
         if not ok:
             return False, "停止模型失败：" + msg
@@ -1047,7 +1113,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _strip_prefix(self, path):
         path = path.split("?", 1)[0].split("#", 1)[0]
-        if PREFIX and path.startswith(PREFIX):
+        if PREFIX and (path == PREFIX or path.startswith(PREFIX + "/")):
             path = path[len(PREFIX):]
         return path or "/"
 
@@ -1057,6 +1123,35 @@ class Handler(BaseHTTPRequestHandler):
             "user": self.headers.get(IDENTITY_USER) or "",
             "admin": (self.headers.get(IDENTITY_ADMIN) or "").lower() == "true",
         }
+
+    def _require_admin(self):
+        """网关只负责确认登录态；业务权限（本应用所有接口仅限管理员）由应用自身校验。"""
+        ident = self._identity()
+        if not ident["uid"]:
+            self._json({"ok": False, "error": "未登录（缺少网关身份）"}, 401)
+            return False
+        if not ident["admin"]:
+            self._json({"ok": False, "error": "仅限管理员访问"}, 403)
+            return False
+        return True
+
+    def _same_origin_ok(self):
+        """CSRF 纵深防御：若请求携带 Origin / Referer，其 host 必须与 Host 头一致。"""
+        host = (self.headers.get("Host") or "").strip().lower()
+        for hname in ("Origin", "Referer"):
+            val = (self.headers.get(hname) or "").strip()
+            if not val:
+                continue
+            try:
+                parsed = urllib.parse.urlsplit(val)
+            except Exception:
+                return False
+            ohost = (parsed.netloc or "").lower()
+            if not ohost:
+                return False
+            if host and ohost != host:
+                return False
+        return True
 
     def _send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
         if isinstance(body, str):
@@ -1068,8 +1163,11 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
+        try:
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _json(self, obj, code=200):
         self._send(code, json.dumps(obj, ensure_ascii=False, indent=2))
@@ -1111,6 +1209,9 @@ class Handler(BaseHTTPRequestHandler):
                         "uptime": round(time.time() - STARTED_AT, 1)})
             return
 
+        if not self._require_admin():
+            return
+
         if route == "/api/status":
             self._json(compute_status())
             return
@@ -1149,14 +1250,30 @@ class Handler(BaseHTTPRequestHandler):
 
         self._json({"ok": False, "error": "not found", "path": self.path}, 404)
 
+    def do_OPTIONS(self):
+        # 不开放任何 CORS 跨域请求（预检直接 405/403，跨站 application/json 会被浏览器拦截）
+        self._json({"ok": False, "error": "method not allowed"}, 405)
+
     def do_POST(self):
-        ident = self._identity()
-        if not ident["uid"]:
-            self._json({"ok": False, "error": "未登录（缺少网关身份）"}, 403)
+        if not self._require_admin():
+            return
+        if not self._same_origin_ok():
+            self._json({"ok": False, "error": "跨站请求被拒绝（Origin 不匹配）"}, 403)
+            return
+        ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+        if ctype != "application/json":
+            self._json({"ok": False, "error": "Content-Type 必须是 application/json"}, 415)
             return
         route = self._strip_prefix(self.path)
-        length = int(self.headers.get("Content-Length") or 0)
-        if length > 262144:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            self._json({"ok": False, "error": "Content-Length 非法"}, 400)
+            return
+        if length < 0:
+            self._json({"ok": False, "error": "Content-Length 非法"}, 400)
+            return
+        if length > MAX_POST_BYTES:
             self._json({"ok": False, "error": "请求体过大"}, 413)
             return
         raw = self.rfile.read(length) if length else b""
@@ -1183,9 +1300,15 @@ class Handler(BaseHTTPRequestHandler):
             target = str(body.get("model") or "").strip()[:200]
             cfg = load_config()
             if target:
+                if not cfg["model"]["models_url"]:
+                    self._json({"ok": False, "error": "请先配置模型列表地址后再指定模型（或选「自动」）"}, 400)
+                    return
                 res = fetch_models(cfg, timeout=2.0)
-                ids = [x["id"] for x in res.get("models", [])] if res.get("ok") else []
-                if res.get("ok") and ids and target not in ids:
+                if not res.get("ok"):
+                    self._json({"ok": False, "error": "暂时无法读取模型服务列表（%s），请稍后再试或选「自动」。" % (res.get("error") or "连接失败")}, 409)
+                    return
+                ids = [x["id"] for x in res.get("models", [])]
+                if target not in ids:
                     self._json({"ok": False, "error": "模型 %s 不在模型服务列表里（可用：%s）" % (target, "、".join(ids))}, 400)
                     return
             cfg["model"]["selected"] = target
@@ -1198,8 +1321,16 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if route == "/api/config":
+            # 兼容未携带 model.selected 的旧版请求体：未显式提供时保留当前已选模型，避免被清空
+            merged_body = copy.deepcopy(body)
+            if not isinstance(merged_body.get("model"), dict) or "selected" not in merged_body.get("model", {}):
+                cur = load_config()
+                mb = merged_body.get("model") if isinstance(merged_body.get("model"), dict) else {}
+                mb = dict(mb)
+                mb["selected"] = cur["model"].get("selected") or ""
+                merged_body["model"] = mb
             try:
-                saved = save_config(body)
+                saved = save_config(merged_body)
             except ValueError as exc:
                 self._json({"ok": False, "error": str(exc)}, 400)
                 return
@@ -1254,8 +1385,16 @@ class Handler(BaseHTTPRequestHandler):
                         cfg["pc"]["mac"] = mac
                         changed = True
                 if not cfg["ssh"]["user"] and info.get("user"):
-                    cfg["ssh"]["user"] = str(info.get("user"))
-                    changed = True
+                    u_cand = str(info.get("user"))
+                    try:
+                        norm_u = deep_merge(cfg, {"ssh": {"user": u_cand}})["ssh"]["user"]
+                        tmp_test = copy.deepcopy(cfg)
+                        tmp_test["ssh"]["user"] = u_cand
+                        normalize_config(tmp_test)
+                        cfg["ssh"]["user"] = norm_u
+                        changed = True
+                    except ValueError:
+                        pass
                 # 自动补全 Basalt 的 API Key 文件路径（从运行中 basalt.exe 的命令行找 --api-key-file）
                 if not cfg["model"].get("api_key_file"):
                     procs = info.get("basalt") or []
@@ -1314,8 +1453,8 @@ def main():
 
     server = ThreadingUnixServer(SOCKET_PATH, Handler)
     try:
-        # 只允许 root 网关连接（trim_http_cgi 以 root 运行）；避免本机其他用户直连伪造 X-Trim-Userid
-        os.chmod(SOCKET_PATH, 0o600)
+        # 对齐已上架应用（Harness / ClaudeCode 等 run-as=package 应用）：0660，仅属主与属组（及 root 网关）可连
+        os.chmod(SOCKET_PATH, 0o660)
     except OSError:
         pass
 

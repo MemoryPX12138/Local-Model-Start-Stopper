@@ -20,6 +20,13 @@
 - 桌面入口标题改为 i18n：中文「本地模型启停器」/ 英文「Local Model Start-Stopper」（`ui/config` 用 `${entry.title}`，`i18n/*` 增加 `[entry] title`）
 - 安全加固：`app.sock` 权限从 0666 改为 0600（仅 root 网关 `trim_http_cgi` 可连接，避免本机其他用户直连伪造 `X-Trim-Userid`）
 
+- 上架合规与安全加固：改为包用户运行（`run-as: package`），去除 root 常驻；入口和全部 API 仅限飞牛管理员；增加 CSRF（Content-Type + Origin/Referer）校验；`app.sock` 权限 0660
+- 新增卸载向导：用户可选保留（默认）或删除 NAS 上的配置与密钥；兼容官方升级流程（升级时调用卸载钩子也不会删数据）；`setup-pc.ps1` 覆盖自定义启停脚本前自动备份 `.bak`
+- 修复：保存设置时未携带 `model.selected` 会把已选「下次启动的模型」重置为自动
+- 修复：模型服务在线但模型未加载（`loaded:false`）被误判为「加载中」，导致停止模型超时误报；`_do_stop_model` 现在也接受「模型已卸载」作为成功状态
+- 改进：模型早期启动等待不再写死 45 秒（按启动超时的一半，45～180 秒）；在线探测的模型端口改为从健康检查 URL 读取；模型选择接口在拉不到列表时明确报错；HTTP 请求禁用代理并拦截跨源携带 Authorization 的重定向；API Key 缓存按路径隔离并去 BOM
+- 打包与合规：清理 `__pycache__`；`platform` 改为实测过的 `x86`，`os_min_version` 改为实测过的 `1.2.1202`；补充 `PRIVACY.md` 与 OpenSSH `LICENSE.txt`/`NOTICE.txt`（修正 BSD 许可声明）；新增标准库单元测试 `tests/test_server.py`
+
 ### 说明与边界
 - 仅支持 **Windows 10 / 11** 电脑端；Linux 端未测试，不在支持范围
 - 已验证的推理服务为 **Basalt**（OpenAI 风格接口）；其他引擎（llama.cpp、vLLM、Strata、Ollama 等）的 health / 模型切换 / API Key 适配计划在下一大版本

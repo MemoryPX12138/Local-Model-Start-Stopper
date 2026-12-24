@@ -1,10 +1,24 @@
 #!/bin/bash
-# cmd/install_callback —— 安装后初始化数据目录
+# cmd/install_callback —— 安装/升级后初始化数据目录（包用户身份运行）
 set -u
 VAR="${TRIM_PKGVAR:-/tmp}"
-mkdir -p "${VAR}/keys" "${VAR}/logs" 2>/dev/null
-if [ -n "${TRIM_USERNAME:-}" ] && id "${TRIM_USERNAME}" >/dev/null 2>&1; then
-    chown -R "${TRIM_USERNAME}:${TRIM_GROUPNAME:-${TRIM_USERNAME}}" "${VAR}" 2>/dev/null
-fi
-echo "$(date '+%F %T') installed ${TRIM_APPNAME:-pcwake} ${TRIM_APPVER:-}" >> "${VAR}/install.log" 2>&1
+
+mkdir -p "${VAR}/keys" "${VAR}/logs" 2>/dev/null || true
+chmod 700 "${VAR}" "${VAR}/keys" 2>/dev/null || true
+chmod 755 "${VAR}/logs" 2>/dev/null || true
+
+# 收紧敏感文件权限（若存在）
+for f in config.json history.json actions.log known_hosts models_cache.json; do
+    if [ -f "${VAR}/${f}" ]; then
+        chmod 600 "${VAR}/${f}" 2>/dev/null || true
+    fi
+done
+for f in "${VAR}"/keys/*; do
+    if [ -f "${f}" ]; then
+        chmod 600 "${f}" 2>/dev/null || true
+    fi
+done
+
+echo "$(date '+%F %T') installed/updated ${TRIM_APPNAME:-pcwake} ${TRIM_APPVER:-} status=${TRIM_APP_STATUS:-} uid=$(id -u 2>/dev/null || echo '?')" >> "${VAR}/install.log" 2>/dev/null || true
+chmod 600 "${VAR}/install.log" 2>/dev/null || true
 exit 0
