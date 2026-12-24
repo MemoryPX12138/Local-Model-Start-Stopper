@@ -345,3 +345,27 @@ class HttpServerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class PromoteDefaultModelTests(unittest.TestCase):
+    def test_promote_calls_ssh_and_handles_result(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            mod = load_module(tmp)
+            cfg = {"model": {"api_key_file": r"G:\basalt-v0.7.1-windows-x64\basalt.apikey"}, "ssh": {"user": "PX"}, "pc": {"ip": "1.2.3.4", "ssh_port": 22}}
+            called = []
+            mod.ssh_run = lambda c, cmd, timeout=20: (called.append(cmd) or (0, "PROMOTED\n", ""))
+            ok, _ = mod.promote_basalt_default_model(cfg, "model-b")
+            self.assertTrue(ok)
+            self.assertTrue(called and "EncodedCommand" in called[0])
+            # 不在配置中时应返回 False 阻止误启动
+            mod.ssh_run = lambda c, cmd, timeout=20: (3, "NOT_IN_CONFIG: model-a, model-c", "")
+            ok2, msg2 = mod.promote_basalt_default_model(cfg, "missing-model")
+            self.assertFalse(ok2)
+            self.assertIn("basalt_config.json", msg2)
+            # 配置目录不存在时不阻塞启动
+            mod.ssh_run = lambda c, cmd, timeout=20: (1, "NO_CONFIG", "")
+            ok3, _ = mod.promote_basalt_default_model(cfg, "model-b")
+            self.assertTrue(ok3)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

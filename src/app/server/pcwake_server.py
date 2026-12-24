@@ -885,6 +885,73 @@ def _do_shutdown(cfg):
     return False, "已发送关机命令，但 90 秒内电脑仍在线（可能有程序阻止关机）"
 
 
+def _basalt_config_dir(cfg):
+    """从 API Key 路径推断 basalt_config.json 所在目录（默认 G:\\basalt-v0.7.1-windows-x64）。"""
+    import ntpath
+    key_file = (cfg.get("model", {}).get("api_key_file") or "").strip()
+    if key_file and ("\\" in key_file or ":" in key_file):
+        d = ntpath.dirname(key_file)
+        if d:
+            return d
+    return r"G:\basalt-v0.7.1-windows-x64"
+
+
+def promote_basalt_default_model(cfg, target):
+    """冷启动前把 target 移到 basalt_config.json 的 models 首位，避免 Basalt 启动预加载顶掉所选模型。
+
+    非 Windows/非 Basalt 配置目录不存在时不报错（返回 False, msg），由后续接口切换兜底。
+    返回 (ok, msg)：ok=True 表示已就位（或无需调整）；ok=False 仅在明确找到配置但不含该模型时返回，阻止误启动。
+    """
+    target = (target or "").strip()
+    if not target:
+        return True, ""
+    cfg_path = _basalt_config_dir(cfg) + r"\basalt_config.json"
+    ps_target = target.replace("'", "''")
+    ps_path = cfg_path.replace("'", "''")
+    script = (
+        "$ErrorActionPreference = 'Stop'\n"
+        "$path = '%s'\n" % ps_path +
+        "$target = '%s'\n" % ps_target +
+        "if (-not (Test-Path -LiteralPath $path)) { Write-Output 'NO_CONFIG'; exit 0 }\n"
+        "try { $cfg = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Write-Output ('BAD_JSON: ' + $_.Exception.Message); exit 4 }\n"
+        "if ($null -eq $cfg.models -or @($cfg.models).Count -eq 0) { Write-Output 'EMPTY_MODELS'; exit 0 }\n"
+        "$list = New-Object System.Collections.ArrayList\n"
+        "foreach ($it in @($cfg.models)) { [void]$list.Add($it) }\n"
+        "$foundIdx = -1\n"
+        "for ($i = 0; $i -lt $list.Count; $i++) {\n"
+        "  $a = [string]$list[$i].alias; $m = [string]$list[$i].model\n"
+        "  if ($a -eq $target -or $m -eq $target) { $foundIdx = $i; break }\n"
+        "}\n"
+        "if ($foundIdx -lt 0) {\n"
+        "  $names = @($list | ForEach-Object { if ($_.alias) { $_.alias } else { $_.model } }) -join ', '\n"
+        "  Write-Output ('NOT_IN_CONFIG: ' + $names)\n"
+        "  exit 3\n"
+        "}\n"
+        "if ($foundIdx -eq 0) { Write-Output 'ALREADY_FIRST'; exit 0 }\n"
+        "$bak = $path + '.pcwake.bak'\n"
+        "try { Copy-Item -LiteralPath $path -Destination $bak -Force } catch {}\n"
+        "$item = $list[$foundIdx]\n"
+        "$list.RemoveAt($foundIdx)\n"
+        "$list.Insert(0, $item)\n"
+        "$cfg.models = $list.ToArray()\n"
+        "$json = $cfg | ConvertTo-Json -Depth 32\n"
+        "[System.IO.File]::WriteAllText($path, $json, (New-Object System.Text.UTF8Encoding($false)))\n"
+        "Write-Output 'PROMOTED'\n"
+    )
+    b64 = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    rc, out, err = ssh_run(cfg, "powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand " + b64, timeout=20)
+    out_s = (out or "").strip()
+    if rc == 3 or "NOT_IN_CONFIG:" in out_s:
+        detail = out_s.split("NOT_IN_CONFIG:", 1)[-1].strip()[:200]
+        return False, "所选模型不在 PC 的 basalt_config.json 中（配置内模型：%s）。请先在 Basalt 面板添加该模型，或在列表中重新选择。" % (detail or "空")
+    if rc != 0:
+        # 配置目录可能不存在（非默认 Basalt 安装位置）：不阻塞启动，交给接口切换
+        if "NO_CONFIG" in out_s:
+            return True, ""
+        return True, "调整默认模型配置未成功（rc=%s），将继续尝试通过接口切换" % rc
+    return True, ""
+
+
 def _do_start_model(cfg):
     if not cfg["model"]["health_url"] or not cfg["model"]["models_url"]:
         return False, "未配置模型健康检查地址 / 模型列表地址，请先在设置里填写"
@@ -900,6 +967,13 @@ def _do_start_model(cfg):
         cmd = (cfg["commands"]["start"] or "").strip()
         if not cmd:
             return False, "未配置启动命令"
+        # 若指定了目标模型，冷启动前将其提升为 basalt_config.json 的 models[0]，
+        # 避免 Basalt 自带启动预加载先拉起配置第一个模型、随后又把目标模型切走。
+        if target:
+            set_progress("正在同步默认模型配置…")
+            ok_cfg, cfg_msg = promote_basalt_default_model(cfg, target)
+            if not ok_cfg:
+                return False, cfg_msg
         set_progress("正在通过 SSH 启动模型服务…")
         rc, out, err = ssh_run(cfg, cmd, 25)
         if rc == 124:
